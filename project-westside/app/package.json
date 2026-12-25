@@ -10,7 +10,9 @@
     "robots": "sh qa/run.sh && python3 qa/summary.py",
     "report": "tsx qa/report.ts",
     "build": "tsc -p . && vite build",
-    "preview": "vite preview --outDir ../../westside"
+    "preview": "vite preview --outDir ../../westside",
+    "sidewalks": "for i in 0 1 2 3 4 5 6 7; do echo $i; done | xargs -P 3 -I{} tsx qa/sidewalk.ts --shard {}/8 && python3 qa/sidewalk_summary.py",
+    "drive": "sh qa/drive.sh"
   },
   "dependencies": {
     "@fontsource/overpass": "^6.0.0",

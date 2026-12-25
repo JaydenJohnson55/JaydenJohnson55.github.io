@@ -104,6 +104,8 @@ def terrain_y(lat, x, y):
     a, b, c, d = lat[j, i], lat[j, i + 1], lat[j + 1, i], lat[j + 1, i + 1]
     return np.where(u >= v, a + u * (b - a) + v * (d - b), a + v * (c - a) + u * (d - c))
 
+def lines_(g): return [g] if g.geom_type == "LineString" and g.length > .5 else [l for q in getattr(g, "geoms", []) for l in lines_(q)]
+
 def repair_ground(segs, low, d):
     """The bare-earth DEM removes bridge approaches along with the bridge, and is too smooth across hillside roads.
     1) Near bridge ends, connected road bands that sit above the DEM in lidar are raised to the measured surface.
@@ -144,7 +146,25 @@ def repair_ground(segs, low, d):
         c = ndi.uniform_filter1d(ndi.median_filter(sample(d, P[:, 0], P[:, 1]), 9, mode="nearest"), 15, mode="nearest"); k += int(steep.sum()) // 2
         for o in np.arange(-hw - 3.5, hw + 3.6, .5):
             w = min(1, max(0, (hw + 3.5 - abs(o)) / 1.5)); X = P[steep, 0] + o * N[steep, 0]; Y = P[steep, 1] + o * N[steep, 1]; i = np.clip((X - X0).astype(int), 0, W - 1); j = np.clip((Y1 - Y).astype(int), 0, H - 1); d[j, i] = d[j, i] * (1 - w) + c[steep] * w
-    print(f"ground repair: {n} m2 of bridge approach restored, {k} m of hillside road levelled", flush=True); return d
+    # 3) Lidar cannot see a road under a bridge and the DEM bulges there. Carry the road's own grade straight through.
+    over = shapely.STRtree([substring(s["g"], a, b, True).buffer(s["w"] / 2 + 1.5, cap_style="flat") for s in br for a, b in s["bridge"] if (b - a) * s["g"].length > 4]); q3 = 0
+    for s in segs:
+        if s["cls"] in ("rail", "steps") or s["bridge"] or s["tunnel"] or s["g"].length < 20: continue
+        g = s["g"]; iv = []
+        for kk in over.query(g, predicate="intersects"):
+            for l in lines_(g.intersection(over.geometries[kk])):
+                a, b = sorted((g.project(shapely.Point(l.coords[0])), g.project(shapely.Point(l.coords[-1])))); iv.append([a - 7, b + 7])
+        iv.sort(); mg = []
+        for a, b in iv:
+            if mg and a <= mg[-1][1] + 4: mg[-1][1] = max(mg[-1][1], b)
+            else: mg.append([a, b])
+        for a, b in mg:
+            if a < 1 or b > g.length - 1 or b - a > 90: continue      # joins the bridge itself, or is not a simple underpass
+            t = np.arange(a, b, .5); P = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); T = np.gradient(P, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-6)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]
+            ends = [float(np.median(sample(d, *shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(max(0, e - 2), min(g.length, e + 2), 5))).T))) for e in (a, b)]; c = np.linspace(*ends, len(t)); m = s["w"] / 2 + (3 if s["cls"] in CARS else 1.2); q3 += 1
+            for o in np.arange(-m, m + .1, .5):
+                w = min(1, (m - abs(o)) / 1 + .3); i = np.clip((P[:, 0] + o * N[:, 0] - X0).astype(int), 0, W - 1); j = np.clip((Y1 - P[:, 1] - o * N[:, 1]).astype(int), 0, H - 1); d[j, i] = np.where(np.abs(d[j, i] - c) < 7, d[j, i] * (1 - w) + c * w, d[j, i])
+    print(q3, "underpasses graded"); print(f"ground repair: {n} m2 of bridge approach restored, {k} m of hillside road levelled", flush=True); return d
 
 def elevated_rail(segs, low, d):
     """OSM often ends the bridge tag before the viaduct ends, so rail structures are read from lidar instead."""
