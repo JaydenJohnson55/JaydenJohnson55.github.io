@@ -1,5 +1,5 @@
 /** Renderer-free collision world. Everything the player or robot can stand on or bump into comes from tile files. */
-import { TILE, GRID, Q, CURB, CLS, PART, heightAt, isLow, type TileRaw } from './format';
+import { TILE, GRID, Q, CLS, PART, heightAt, lift, type TileRaw } from './format';
 
 const CELL = 8, OFF = 4096;
 const key = (cx: number, cz: number) => (cx + OFF) * 8192 + (cz + OFF);
@@ -86,7 +86,7 @@ export class CollisionWorld {
   /** Highest walkable surface not above y + step. Null when the tile is not loaded. */
   surface(x: number, z: number, y: number, step: number): Surface | null {
     const t = this.terrain(x, z); if (t === null) return null;
-    const cls = this.classAt(x, z), e = .5; let best: Surface = { y: t + (isLow(cls) ? 0 : CURB), cls, deck: false, sx: ((this.terrain(x + e, z) ?? t) - (this.terrain(x - e, z) ?? t)) / (2 * e), sz: ((this.terrain(x, z + e) ?? t) - (this.terrain(x, z - e) ?? t)) / (2 * e) };
+    const cls = this.classAt(x, z), e = .5; let best: Surface = { y: t + lift(cls), cls, deck: false, sx: ((this.terrain(x + e, z) ?? t) - (this.terrain(x - e, z) ?? t)) / (2 * e), sz: ((this.terrain(x, z + e) ?? t) - (this.terrain(x, z - e) ?? t)) / (2 * e) };
     const base = best.y;
     for (const it of this.hash.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
       if (it.k !== 2) continue; const a = it.a, D = (a[4] - a[7]) * (a[0] - a[6]) + (a[6] - a[3]) * (a[1] - a[7]); if (Math.abs(D) < 1e-9) continue;

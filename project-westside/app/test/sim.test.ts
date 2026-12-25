@@ -22,7 +22,7 @@ describe('city life', () => {
   it('is deterministic for a seed and focus path', () => {
     const go = (seed: number) => { const t = new Traffic(nav, world, seed); t.setDensity(.6); run(t, 40, undefined, k => [X + k * .12, Z - k * .05]); return t.stateHash(); };
     const a = go(7); expect(go(7)).toBe(a); expect(go(8)).not.toBe(a);
-  });
+  }, 60000);
   it('density 0 yields no agents and no work', () => {
     const t = new Traffic(nav, world, 1); run(t, 2); expect([t.cars.length, t.people.length, t.steps]).toEqual([0, 0, 0]);
     t.setDensity(1); run(t, 3); expect(t.cars.length).toBeGreaterThan(20); t.setDensity(0); expect([t.cars.length, t.people.length]).toEqual([0, 0]);

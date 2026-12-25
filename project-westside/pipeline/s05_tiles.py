@@ -11,7 +11,9 @@ from area import load, study, tile_box, tiles
 from s04_prepare import CARS, X0, Y1, terrain_y
 
 Q = 250.0                               # u16 units per metre inside a tile
-LOT, ROAD, WALK, GRASS, SAND, PATH, PARKING, PLAZA, PITCH, SCRUB, POOL, PLAY, ALLEY, RAILBED, COURT, YARD = range(16)
+LOT, ROAD, WALK, GRASS, SAND, PATH, PARKING, PLAZA, PITCH, SCRUB, POOL, PLAY, ALLEY, RAILBED, RAMP, YARD = range(16)
+RAMP_TOP = 16                           # curb-ramp vertex at sidewalk height; RAMP is the same surface at road height
+ARROW = {"left": 9, "reverse;left": 9, "left;reverse": 9, "through": 10, "right": 11, "left;through": 12, "through;left": 12, "right;through": 13, "through;right": 13, "slight_left": 9, "slight_right": 11}
 VERSION = 1
 
 def polys(g):
@@ -25,8 +27,10 @@ def lines(g):
 def U(gs): return shapely.unary_union([g for g in gs if g is not None and not g.is_empty])
 
 def init():
-    global F, LAT, SEG, SEGT, COVER, COVT, COVC, BT, B, JT, JR, JP, WALKT, DECKZ, PIERS, CORR
+    global OSMT, HYD, F, LAT, SEG, SEGT, COVER, COVT, COVC, BT, B, JT, JR, JP, WALKT, DECKZ, PIERS, CORR
     F = pickle.load(open(WORK / "features.pkl", "rb")); LAT = np.load(WORK / "lattice.npy"); SEG = F["segs"]
+    ways = json.loads((RAW / "osm_tags.json").read_text())["ways"]; OSMT = {s["way"]: ways.get(s["way"][1:], {}) for s in SEG if s["way"]}
+    HYD = {k: shapely.STRtree([Point(x, y) for q, x, y in F["furn"] if int(q) == k]) for k in (2, 3, 7)}
     # ground-level geometry of every segment (bridges and tunnels are not on the ground)
     for s in SEG:
         g = s["g"]; cut = sorted(s["bridge"] + s["tunnel"]); parts = []; p = 0
@@ -109,7 +113,15 @@ def ground(bx):
     AL = U(alley).difference(under.buffer(.1)).difference(R)
     com = U(comroad).buffer(3.7); res = U(resroad).buffer(1.4)
     out = {}; used = shapely.unary_union([R, AL])
-    out[ROAD] = R; out[ALLEY] = AL
+    out[ROAD] = R; out[ALLEY] = AL; pads = []; global DOMES; DOMES = []
+    for s in near:
+        if s["sub"] != "crosswalk": continue
+        for l in lines(s["ground"].intersection(R)):
+            if not 3 <= l.length <= 60: continue
+            for f, e in ((l.interpolate(1), l.interpolate(0)), (l.interpolate(l.length - 1), l.interpolate(l.length))):
+                u = np.array([e.x - f.x, e.y - f.y]); u /= np.hypot(*u) or 1; e = np.array([e.x, e.y]); pads.append(LineString([e - u * .6, e + u * 1.35]).buffer(.75, cap_style="flat")); DOMES.append((e, u))
+    ramp = U(pads).difference(used).difference(under.buffer(.3))
+    if not ramp.is_empty: out[RAMP] = ramp; used = shapely.unary_union([used, ramp])
     def put(c, g):
         nonlocal used
         g = g.difference(used); out[c] = shapely.unary_union([out[c], g]) if c in out else g; used = shapely.unary_union([used, g])
@@ -179,9 +191,57 @@ def dashes(g, on, off):
     p = on + off
     return shapely.MultiLineString([substring(l, i * p + off / 2, i * p + off / 2 + on) for l in lines(g) for i in range(int(l.length // p))])
 
+def furniture_marks(near, R, cls, bx, out):
+    """Wear, stop lines, turn arrows, covers, stalls and ramp pads. Arrows come from OSM turn:lanes tags and STOP legends from mapped
+    stop signs. Wear, manhole covers and stall spacing are generated."""
+    cross = [s["g"] for s in near if s["sub"] == "crosswalk"]; ct = shapely.STRtree(cross) if cross else None; jt = JT
+    def quad(p, u, length, w, kind): ribbon(LineString([p, p + u * length]), w, kind, out, bx, 99)
+    def at(l, m): a, b = l.interpolate(max(0, m - .5)), l.interpolate(min(l.length, m + .5)); u = np.array([b.x - a.x, b.y - a.y]); return np.array(l.interpolate(m).coords[0][:2]), u / (np.hypot(*u) or 1)
+    for e, u in DOMES: quad(e + u * .12, u, .62, 1.4, 7)
+    lot = cls.get(PARKING, Polygon()); shapely.prepare(lot)
+    for s in near:
+        c = s["cls"]
+        if s["sub"] == "parking_aisle" and not lot.is_empty:
+            for l in lines(s["ground"]):
+                for m in np.arange(1.3, l.length, 2.6):
+                    p, u = at(l, m); n = np.array([-u[1], u[0]])
+                    for sg in (-1, 1):
+                        q = LineString([p + n * sg * (s["w"] / 2 + .1), p + n * sg * (s["w"] / 2 + 5)])
+                        if lot.covers(q): ribbon(q, .1, 0, out, bx)
+            continue
+        if c not in CARS or c == "service" or s["sub"] == "link" or c in ("motorway", "trunk"): continue
+        hw = s["w"] / 2; t = OSMT.get(s["way"], {}); n = s["lanes"] or (4 if c in ("primary", "secondary") and not s["one"] else 2)
+        if ct is not None:
+            for i in ct.query(s["g"], predicate="intersects"):
+                for x in getattr(s["g"].intersection(cross[i]), "geoms", [s["g"].intersection(cross[i])]):
+                    if x.geom_type != "Point": continue
+                    m = s["g"].project(x); j = jt.nearest(x); mj = s["g"].project(JP[j]) if JP[j].distance(x) < 32 else None
+                    for d in (1, -1):                                # +1 travels along the line
+                        if s["one"] and d != (-1 if s["rev"] else 1) or mj is not None and (mj - m) * d <= 0: continue
+                        k = m - d * 2.7
+                        if not 1 < k < s["g"].length - 1: continue
+                        p, u = at(s["g"], k); u = u * d; nl = np.array([-u[1], u[0]]); a, b = (hw - .5, -(hw - .5)) if s["one"] else (-.25, -(hw - .5))
+                        ribbon(LineString([p + nl * a, p + nl * b]), .4, 0, out, bx)
+                        if len(HYD[2].query(Point(p - nl * hw), predicate="dwithin", distance=11)) and not s["one"]: quad(p - u * 4.6 - nl * min(hw * .5, 2.4 if hw < 6 else hw - 4.4), u, 2.4, 2.2, 15)
+        L = s["g"].length
+        for d, tag, cnt in ((1, t.get("turn:lanes") if s["one"] else t.get("turn:lanes:forward"), n), (-1, None if s["one"] else t.get("turn:lanes:backward"), n)):
+            if not tag or L < 16 or s["rev"]: continue
+            end = s["g"].interpolate(L if d > 0 else 0)
+            if JP[jt.nearest(end)].distance(end) > 25: continue
+            v = tag.split("|"); lw = 3.3 if s["one"] else 3.2
+            for i, a in enumerate(v):
+                o = (len(v) / 2 - i - .5) * lw if s["one"] else -(i + .5) * lw
+                if abs(o) > hw - 1 or ARROW.get(a) is None: continue
+                for back in (15, 34):
+                    if back + 3 > L: continue
+                    p, u = at(s["g"], L - back if d > 0 else back); u = u * d; quad(p + np.array([-u[1], u[0]]) * o, u, 2.5, 1.5, ARROW[a])
+        rs = np.random.default_rng(int(s["id"][:8], 16)); q = rs.uniform(12, 60)
+        while q < L - 8 and not s["bridge"]:
+            p, u = at(s["g"], q); quad(p + np.array([-u[1], u[0]]) * rs.choice([-1.6, 0, 1.6, .9]) - u * .35, u, .7, .7, 6); q += rs.uniform(45, 110)
+
 def marks(near, R, bx):
     out = []; big = bx.buffer(20); jz = U([JP[i].buffer(JR[i]) for i in JT.query(big.buffer(20))]); shapely.prepare(big)
-    walkbars = []
+    wear = []
     for s in near:
         c = s["cls"]; g0 = s["ground"]
         if s["sub"] == "crosswalk":
@@ -201,6 +261,11 @@ def marks(near, R, bx):
             continue
         if c not in CARS or c == "service" or s["sub"] == "link": continue
         hw = s["w"] / 2
+        for l in lines(g0):                                        # tyre and oil wear along each lane, drawn under the paint
+            n = max(1, s["lanes"] or (4 if c in ("primary", "secondary") and not s["one"] else 2)); lw = 3.3 if s["one"] else 3.2
+            for k in range(n):
+                o = (k - (n - 1) / 2) * lw
+                if l.length > 6 and abs(o) < hw - .8: ribbon(l.offset_curve(o) if abs(o) > .01 else l, 2.3, 14, wear, bx, 8)
         for l in lines(g0.difference(jz)):
             if l.length < 4: continue
             off = lambda o: l.offset_curve(o) if abs(o) > .01 else l
@@ -221,18 +286,32 @@ def marks(near, R, bx):
                     for o in (hw - 1.9, hw - 2.5): ribbon(off(side * o), .12, 0, out, bx)
                 if k in ("lane", "track", "shared"):
                     o = hw - 3.0 if k == "lane" else hw - 1 if k == "track" else hw - 3.4; m = off(side * o)
-                    for q in np.arange(12, m.length - 6, 60) if m.geom_type == "LineString" else []:   # simplified bike-lane symbol: arrow bars
-                        for a, b, w in ((0, 1.6, .5), (1.9, 2.3, 1.0), (2.4, 2.8, .6)): ribbon(substring(m, q + a, q + b), w, 0, out, bx)
-    return np.array(out, np.uint16).reshape(-1, 9)
+                    for q in np.arange(12, m.length - 6, 60) if m.geom_type == "LineString" else []:
+                        z = substring(m, q, q + 1.9)
+                        if side < 0 or s["one"]: ribbon(z, 1.1, 8, out, bx, 99)
+                        else: ribbon(z.reverse(), 1.1, 8, out, bx, 99)
+    return wear + out
 
-def curbs(R, bx):
-    x0, y0, x1, y1 = bx.bounds; out = []
+def tree_wells(tree, cls, near, bx, out):
+    pave = cls.get(WALK, Polygon()); shapely.prepare(pave); rd = [s["g"] for s in near if s["cls"] in CARS]; rt = shapely.STRtree(rd) if rd else None
+    for t in tree:
+        p = Point(bx.bounds[0] + t[0] / Q, bx.bounds[3] - t[1] / Q)
+        if rt is None or not pave.contains(p): continue
+        g = rd[rt.nearest(p)]; m = g.project(p); a, b = g.interpolate(max(0, m - .5)), g.interpolate(m + .5); u = np.array([b.x - a.x, b.y - a.y]); u /= np.hypot(*u) or 1; c = np.array([p.x, p.y]); ribbon(LineString([c - u * .6, c + u * .6]), 1.1, 5, out, bx, 99)
+
+def curbs(R, bx, road, ramp):
+    """Curb edges with flags: 1 red (within 4.6 m of a mapped hydrant or 9 m of a mapped bus stop), 2 has a gutter. 4 is a ramp mouth: gutter but no curb."""
+    x0, y0, x1, y1 = bx.bounds; out = []; K = []; rb = road.boundary; shapely.prepare(rb); mouth = ramp.buffer(.03); shapely.prepare(mouth)
     for p in polys(R):
         for ring in [shapely.geometry.polygon.orient(p).exterior] + list(shapely.geometry.polygon.orient(p).interiors):
-            c = np.asarray(shapely.segmentize(LineString(ring.coords), 4).coords); m = (c[1:] + c[:-1]) / 2
+            c = np.asarray(shapely.segmentize(LineString(ring.coords), 2).coords); m = (c[1:] + c[:-1]) / 2
             ok = (m[:, 0] > x0 + .02) & (m[:, 0] < x1 - .02) & (m[:, 1] > y0 + .02) & (m[:, 1] < y1 - .02)
-            for a, b in zip(c[:-1][ok], c[1:][ok]): out.append(((a[0] - x0) * Q, (y1 - a[1]) * Q, (b[0] - x0) * Q, (y1 - b[1]) * Q))
-    return np.clip(np.array(out).reshape(-1, 4).round(), 0, 65535).astype(np.uint16)
+            for a, b, h in zip(c[:-1][ok], c[1:][ok], m[ok]):
+                e = LineString([a, b]); cutm = mouth.intersects(e)
+                for l, op in [(l, 0) for l in (lines(e.difference(mouth)) if cutm else [e])] + [(l, 4) for l in (lines(e.intersection(mouth)) if cutm else [])]:
+                    a_, b_ = l.coords[0], l.coords[-1]; h = Point(h); out.append(((a_[0] - x0) * Q, (y1 - a_[1]) * Q, (b_[0] - x0) * Q, (y1 - b_[1]) * Q))
+                    K.append(int(len(HYD[7].query(h, predicate="dwithin", distance=4.6)) > 0 or len(HYD[3].query(h, predicate="dwithin", distance=9)) > 0) | (2 if rb.distance(h) < .03 else 0) | op)
+    return np.clip(np.array(out).reshape(-1, 4).round(), 0, 65535).astype(np.uint16), np.array(K, np.uint8)
 
 DCLS = dict(rail=RAILBED, footway=WALK, steps=WALK, pedestrian=PLAZA, cycleway=PATH, path=PATH)
 def deckmesh(bx):
@@ -310,12 +389,15 @@ def nudge(xy, bad, okr, lim):
 
 def build(t):
     bx = tile_box(*t); x0, y0, x1, y1 = bx.bounds; cls, under, near = ground(bx); V, C, I = triangulate(cls, x0, y1, under)
-    R = cls.get(ROAD, Polygon()); M = marks(near, R, bx); K = curbs(shapely.unary_union([R, cls.get(ALLEY, Polygon())]), bx); dv, dc, di, rl = deckmesh(bx)
+    R = cls.get(ROAD, Polygon()); ramp = cls.get(RAMP, Polygon()); M = marks(near, R, bx); furniture_marks(near, R, cls, bx, M); K, KK = curbs(shapely.unary_union([R, cls.get(ALLEY, Polygon())]), bx, R, ramp);
+    rv = np.nonzero(C == RAMP)[0]
+    if len(rv): C[rv[shapely.distance(shapely.points(x0 + V[rv, 0] / Q, y1 - V[rv, 1] / Q), R) > .04]] = RAMP_TOP
+    dv, dc, di, rl = deckmesh(bx)
     sec = {}; stats = Counter()
     i0 = int((x0 - X0) / GRID); j0 = int((Y1 - y1) / GRID); n = int(TILE / GRID) + 1; h = LAT[j0:j0 + n, i0:i0 + n]
     if h.shape != (n, n): h = np.pad(h, ((0, n - h.shape[0]), (0, n - h.shape[1])), mode="edge")
     sec["height"] = np.round(h * 100).astype(np.int16); sec["gpos"] = V; sec["gcls"] = C; sec["gidx"] = I.astype(np.uint16) if len(V) < 65536 else I
-    sec["mark"] = M[:, :8]; sec["markc"] = M[:, 8].astype(np.uint8); sec["curb"] = K
+    sec["curb"] = K; sec["curbk"] = KK
     sec["dpos"] = np.round(dv * 50).astype(np.int32); sec["dcls"] = dc; sec["didx"] = di; sec["rail"] = np.round(rl * 50).astype(np.int32)
     # buildings are owned by the tile that holds their centroid
     P = []; ring = []; pts = []; ids = []
@@ -341,7 +423,8 @@ def build(t):
         if q is None: continue
         stats["tree"] += 1; stats["tree_moved"] += q != (x, y)
         out.append((round((q[0] - x0) * Q), round((y1 - q[1]) * Q), min(255, round(hh * 5)), min(255, round(r * 20)), int(palm)))
-    sec["tree"] = np.clip(np.array(out).reshape(-1, 5), 0, 65535).astype(np.uint16)
+    sec["tree"] = np.clip(np.array(out).reshape(-1, 5), 0, 65535).astype(np.uint16); tree_wells(out, cls, near, bx, M)
+    M = np.array(M, np.uint16).reshape(-1, 9); sec["mark"] = M[:, :8]; sec["markc"] = M[:, 8].astype(np.uint8)
     A = F["furn"]; A = A[(A[:, 1] >= x0) & (A[:, 1] < x1) & (A[:, 2] > y0) & (A[:, 2] <= y1)]; out = []; rl_ = [(s["g"], s) for s in near if s["cls"] in CARS]; rt = shapely.STRtree([g for g, _ in rl_]) if rl_ else None
     for k, x, y in A:
         q = nudge((x, y), bad, okr, 9 if k in (1, 2) else 5)

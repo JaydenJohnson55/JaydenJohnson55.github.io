@@ -1,13 +1,13 @@
 /** Tile file decoding. Shared by the browser worker and the Node robot tester. */
 export const TILE = 256, GRID = 4, N = TILE / GRID + 1, Q = 250, CURB = 0.14, MSL = 0.8;
-export const CLS = { LOT: 0, ROAD: 1, WALK: 2, GRASS: 3, SAND: 4, PATH: 5, PARKING: 6, PLAZA: 7, PITCH: 8, SCRUB: 9, POOL: 10, PLAY: 11, ALLEY: 12, RAIL: 13, COURT: 14, YARD: 15 } as const;
+export const CLS = { LOT: 0, ROAD: 1, WALK: 2, GRASS: 3, SAND: 4, PATH: 5, PARKING: 6, PLAZA: 7, PITCH: 8, SCRUB: 9, POOL: 10, PLAY: 11, ALLEY: 12, RAIL: 13, RAMP: 14, YARD: 15, RAMP_TOP: 16 } as const;
 export const PART = { OPEN: 1, RIDGE: 2, ESTIMATED: 4, UNDER_DECK: 8, UPPER: 16, ON_PIER: 32, HERO: 64, REMOVED: 128 } as const;
 
 export interface TileRaw {
   tx: number; tz: number;
   height: Int16Array;            // N*N posts, cm NAVD88, row 0 = north
   gpos: Uint16Array; gcls: Uint8Array; gidx: Uint16Array | Uint32Array;
-  mark: Uint16Array; markc: Uint8Array; curb: Uint16Array;
+  mark: Uint16Array; markc: Uint8Array; curb: Uint16Array; curbk: Uint8Array;
   dpos: Int32Array; dcls: Uint8Array; didx: Uint32Array; rail: Int32Array;
   bpart: Int32Array; bring: Int32Array; bpts: Int16Array;
   tree: Uint16Array; furn: Uint16Array;
@@ -35,4 +35,6 @@ export function heightAt(h: Int16Array, x: number, z: number): number {
   const i = u | 0, j = v | 0, fu = u - i, fv = v - j, o = j * N + i, a = h[o], b = h[o + 1], c = h[o + N], d = h[o + N + 1];
   return (fu >= fv ? a + fu * (b - a) + fv * (d - b) : a + fv * (c - a) + fu * (d - c)) / 100;
 }
+/** Height of a surface above the terrain grid. Curb ramps slope, so walking on one uses the middle. */
+export const lift = (c: number) => c === CLS.ROAD || c === CLS.ALLEY ? 0 : c === CLS.RAMP || c === CLS.RAMP_TOP ? CURB / 2 : CURB;
 export const isLow = (c: number) => c === CLS.ROAD || c === CLS.ALLEY;
