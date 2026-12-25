@@ -98,12 +98,11 @@ def main():
         if r.get("subtype") not in (None, "residential", "outbuilding"): public.add(i)
         nm = "" if house[i] else (b["name"] or "")
         if nm or fl: named.append([round(q.x - E0, 1), round(N0 - q.y, 1), round(top, 1), nm, (r.get("class") or r.get("subtype") or "building").replace("_", " "), fl, round(b["g"].area)])
-    for r in load("address", ["number", "street"]):
-        if not r["number"] or not area.contains(r["g"]): continue
-        for i in BT.query(r["g"], predicate="intersects"):
-            if i in public and not house[i]: addr.append((round(r["g"].x - E0, 1), round(N0 - r["g"].y, 1), f'{r["number"]} {re.sub(r"(?<=[0-9])(St|Nd|Rd|Th)", lambda m: m.group().lower(), r["street"])}'))
+    for x, z, _, _, ad in biz:      # building addresses come from the business listings themselves; the county address file is proprietary
+        m = re.match(r"\s*(\d+[\w-]*\s+.+?)(?:\s*(?:,|#|\bste\b|\bsuite\b|\bunit\b|\bapt\b|\bfl\b).*)?$", ad, re.I)
+        if m: addr.append((x, z, m.group(1).strip()))
     uniq = {}
     for a in addr: uniq.setdefault(a[2], a)
-    print(len(signs), "signs;", len(biz), "businesses;", sum(1 for n in named if n[3]), "named buildings;", len(uniq), "public addresses;", dict(cnt), f"{time.time()-t0:.0f}s")
+    print(len(signs), "signs;", len(biz), "businesses;", sum(1 for n in named if n[3]), "named buildings;", len(uniq), "business addresses;", dict(cnt), f"{time.time()-t0:.0f}s")
     dump("labels.json.gz", dict(groups=list(GROUP), signs=signs, biz=biz, buildings=named, addr=[list(a) for a in uniq.values()]))
 if __name__ == "__main__": main()

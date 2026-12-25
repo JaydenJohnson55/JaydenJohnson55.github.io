@@ -5,7 +5,7 @@ import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs, pyarrow.p
 from config import *
 
 TYPES = {"transportation": ["segment", "connector"], "buildings": ["building", "building_part"],
-         "places": ["place"], "addresses": ["address"], "base": ["infrastructure", "land", "land_use", "water"],
+         "places": ["place"], "base": ["infrastructure", "land", "land_use", "water"],
          "divisions": ["division_area"]}
 kw = {}
 if os.environ.get("HTTPS_PROXY"): kw["proxy_options"] = os.environ["HTTPS_PROXY"]

@@ -24,7 +24,7 @@ export interface Roofed { quad: P2[]; r0: P2; r1: P2; y: number; rise: number }
 export interface Part { rings: P2[][]; y0: number; y1: number; rise: number; upper: boolean; roof?: Roofed; inset?: P2[]; box: [number, number, number, number]; area: number }
 export interface Panel { t0: number; t1: number; v0: number; v1: number; o: number; kind: number; nb: number; bw: number; fh: number; fin: number }
 export interface Wall { ax: number; az: number; bx: number; bz: number; tx: number; tz: number; nx: number; nz: number; L: number; y0: number; y1: number; flat: boolean; ground: boolean; bulk: boolean; front: number; free: number; panels: Panel[] }
-export interface Bld { sty: number; seed: number; look: number; fin: number; roofing: number; fl: number; base: number; parts: Part[]; walls: Wall[]; pitched: boolean; area: number; top: number }
+export interface Bld { sty: number; seed: number; look: number; fin: number; roofing: number; fl: number; base: number; parts: Part[]; walls: Wall[]; strips: number[][]; pitched: boolean; area: number; top: number }
 export interface Layout { blds: Bld[]; r: TileRaw }
 
 export const ih = (a: number, b: number, c: number) => (a * 73 + b * 151 + c * 199 + (a * b + c) * 31 + 17) % 251;      // exact in 32-bit integers, mirrored in GLSL
@@ -44,7 +44,7 @@ function parse(r: TileRaw): Bld[] {
   let cur = -1, B!: Bld;
   for (let p = 0; p < bpart.length; p += 9) {
     const fl = bpart[p + 7]; if (fl & (PART.HERO | PART.REMOVED)) continue;
-    if (bpart[p + 8] !== cur || !(fl & PART.UPPER)) { cur = bpart[p + 8]; B = { sty: bpart[p + 5], seed: bpart[p + 6], look: 0, fin: 0, roofing: 0, fl, base: bpart[p + 2] / 100 + (fl & PART.ON_PIER ? 0 : .6), parts: [], walls: [], pitched: false, area: 0, top: 0 }; by.push(B); }
+    if (bpart[p + 8] !== cur || !(fl & PART.UPPER)) { cur = bpart[p + 8]; B = { sty: bpart[p + 5], seed: bpart[p + 6], look: 0, fin: 0, roofing: 0, fl, base: bpart[p + 2] / 100 + (fl & PART.ON_PIER ? 0 : .6), parts: [], walls: [], strips: [], pitched: false, area: 0, top: 0 }; by.push(B); }
     const rn = bpart[p + 1], rings: P2[][] = [], ridge = fl & PART.RIDGE; for (let i = 0; i < rn - (ridge ? 1 : 0); i++) rings.push(ringOf(bpart[p] + i));
     const box: Part['box'] = [1e9, 1e9, -1e9, -1e9]; let area = 0; rings[0].forEach(([x, z], i, g) => { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); const n = g[(i + 1) % g.length]; area += (x * n[1] - n[0] * z) / 2; });
     const P: Part = { rings, y0: bpart[p + 2] / 100, y1: bpart[p + 3] / 100, rise: bpart[p + 4] / 100, upper: !!(fl & PART.UPPER), box, area: Math.abs(area) };
@@ -86,7 +86,7 @@ function walls(b: Bld) {
   for (const g of base.rings) for (let i = 0; i < g.length; i++) {
     const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], l = Math.hypot(bx - ax, bz - az); if (l < .02) continue; const ix = (bz - az) / l * E, iz = -(bx - ax) / l * E, ts: number[] = [];
     for (const p of up) cuts(p.rings[0], ax + ix, az + iz, bx + ix, bz + iz, ts);
-    for (const [t0, t1, k] of runs(l, ts, t => { const x = ax + (bx - ax) * t + ix, z = az + (bz - az) * t + iz; let y = base.y1, f = base.inset ? 0 : 1; for (const p of up) if (p.y1 > y + .02 && insidePart(p, x, z)) { y = p.y1; f = p.rise ? 2 : 1; } return `${y}|${f}`; })) { const [y, f] = k.split('|').map(Number); add(ax, az, bx, bz, t0, t1, base.y0, y, f === 1, true, false); if (up.length && y > base.y1 + .04) (b as any).strips = ((b as any).strips ?? []).concat([[ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y, ix * 1.7, iz * 1.7]]); }
+    for (const [t0, t1, k] of runs(l, ts, t => { const x = ax + (bx - ax) * t + ix, z = az + (bz - az) * t + iz; let y = base.y1, f = base.inset ? 0 : 1; for (const p of up) if (p.y1 > y + .02 && insidePart(p, x, z)) { y = p.y1; f = p.rise ? 2 : 1; } return `${y}|${f}`; })) { const [y, f] = k.split('|').map(Number); add(ax, az, bx, bz, t0, t1, base.y0, y, f === 1, true, false); if (up.length && y > base.y1 + .04) b.strips.push([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y, ix * 1.7, iz * 1.7]); }
   }
   for (const p of up) for (const g of p.rings) for (let i = 0; i < g.length; i++) {
     const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], l = Math.hypot(bx - ax, bz - az); if (l < .02) continue; const ox = -(bz - az) / l * E, oz = (bx - ax) / l * E, ts: number[] = [];

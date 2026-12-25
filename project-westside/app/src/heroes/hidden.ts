@@ -1,3 +1,67 @@
-/** World [x, z] points. The generic building that contains a point is not drawn because a hand-made model replaces it.
+/** GENERATED with data.ts. World [x, z] points. The generic building that contains a point is not drawn because a hand-made model replaces it.
  *  Its footprint still blocks movement, so collision stays on surveyed geometry. */
-export const HERO_AT: [number, number][] = [];
+export const HERO_AT: [number, number][] = [
+  [162.48, 322.85], // smplace
+  [-414.6, 111.17], // shangrila
+  [-232.83, 288.88], // georgian
+  [-187.19, 100.24], // clocktower
+  [291.64, 524.52], // cityhall
+  [123.23, -220.3], // library
+  [-605.3, -187.28], // miramar
+  [-668.26, -164.86], // miramarA
+  [-645.65, -216.66], // miramarB
+  [-622.47, -121.5], // miramarC
+  [-90.48, 435.87], // shore
+  [46.0, 524.49], // pierside
+  [-40.98, 608.94], // lobster
+  [118.34, 808.44], // loews
+  [244.57, 1058.38], // shutters
+  [305.07, 1123.88], // casadelmar
+  [379.78, 929.99], // viceroy
+  [375.16, 782.78], // rand
+  [490.87, 830.31], // civicaud
+  [701.27, 553.46], // barnum
+  [-104.54, 239.92], // ps6
+  [98.88, 218.46], // ps7
+  [78.45, 409.75], // ps8
+  [471.12, 590.99], // civicpark
+  [-47.56, 109.27], // apple
+  [-235.64, 747.71], // bubba
+  [-216.65, 784.7], // seaside
+  [-310.28, -856.88], // stmonica
+  [-541.28, -47.46], // w100
+  [-358.17, -386.2], // w401
+  [-479.86, -227.03], // w233
+  [-494.85, -2.06], // ocean1221
+  [-580.89, -263.79], // huntley
+  [-411.92, 35.99], // ocean1299
+  [-459.75, 39.67], // ocean1299
+  [-197.65, 338.12], // ocean1431
+  [1019.76, 1808.31], // shoresN
+  [1104.53, 1899.31], // shoresS
+  [-204.43, -645.09], // westminster
+  [-738.5, -251.19], // baytowers
+  [-1790.59, -1205.87], // oceantowers
+  [56.39, -118.71], // wil429
+  [-34.5, -394.15], // christian
+  [839.32, 690.18], // delfina
+  [333.12, 875.51], // seychelle
+  [519.47, 533.39], // hilton
+  [745.29, -1063.67], // medplaza
+  [2410.16, -1143.97], // bergG
+  [2568.91, -1289.26], // bergB
+  [2555.39, -1245.34], // bergA
+  [2452.18, -1170.74], // bergD
+  [2397.54, -1190.23], // bergE
+  [2335.38, -1184.08], // bergT
+  [2369.77, -1181.59], // bergF
+  [2442.28, -1153.13], // bergJ
+  [446.6, -626.95], // smcpac
+  [2261.6, 50.53], // smclib
+  [2184.98, -5.77], // smchss
+  [2373.56, 53.05], // smcsci
+  [776.55, 647.87], // samohiA
+  [815.65, 564.63], // samohiB
+  [6056.28, 1278.36], // mvlib
+  [4664.79, 2174.66], // venicehigh
+];

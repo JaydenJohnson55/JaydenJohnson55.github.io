@@ -5,7 +5,6 @@
 | Overture Maps, transportation | 2026-12-16.0 | Road graph, bridges, access rules | ODbL 1.0 (OpenStreetMap) | Mapped |
 | Overture Maps, buildings | 2026-12-16.0 | Footprints, names, classes | ODbL 1.0 (OpenStreetMap, Microsoft) | Mapped |
 | Overture Maps, places | 2026-12-16.0 | Business names, categories | CDLA-Permissive-2.0, Apache-2.0, CC0-1.0 by contributor | Listing, may be stale |
-| Overture Maps, addresses | 2026-12-16.0 | Addresses of non-residential buildings only | Publisher's open license | Mapped |
 | Overture Maps, base and divisions | 2026-12-16.0 | Land use, water, city boundary | ODbL 1.0 | Mapped |
 | OpenStreetMap planet file | planet-261221 | Lane, bicycle and crossing tags not kept by Overture | ODbL 1.0 | Mapped |
 | USGS 3DEP lidar, CA_LosAngeles_1_B23 | 2023 collection | Building heights, roofs, trees, bridge decks | Public domain | Measured |
@@ -24,6 +23,10 @@
 
 - Business sources that register home addresses (BrightQuery) are excluded, as are clinics, law offices, agents, consultants and home services.
 - Homes never show an address.
+
+## Rejected
+
+The Los Angeles County address layer in Overture is marked proprietary, so it was removed. Building addresses come from the business listings.
 
 ## Not used yet
 
