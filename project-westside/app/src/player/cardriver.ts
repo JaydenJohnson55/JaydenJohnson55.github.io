@@ -5,7 +5,7 @@ import { CAR, idle, type Controller, type Input } from './controller';
 import { Autopilot, wrap } from './autopilot';
 
 /** Metres right of the mapped centreline. Two-way streets keep right; alleys, driveways, car-park aisles and narrow one-ways are driven down the middle. */
-export const laneOffset = (e: Edge) => { const two = !(e.fl & 512); return e.cls.startsWith('service') ? 0 : two ? e.w < 5 ? 0 : Math.max(0, Math.min(4.8, e.w / 4, e.w / 2 - 1.25)) : e.w >= 9 ? 1.6 : 0; };
+export const laneOffset = (e: Edge) => { const two = !(e.fl & 512); return e.cls.startsWith('service') ? 0 : two ? e.w < 5 ? 0 : Math.max(0, Math.min(4.8, e.w / 4, e.w / 2 - 1.25)) : e.w >= 9 ? e.cls === 'motorway' && e.w < 11 ? 0 : 1.6 : 0; };
 /** Posted-style speeds, m/s. */
 export const cruise = (e: Edge) => ({ motorway: 20, trunk: 18, primary: 15.6, secondary: 13.4, tertiary: 13.4, residential: 11.2, unclassified: 11.2, 'service:alley': 6.5, 'service:driveway': 4.5, 'service:parking_aisle': 4.5 } as Record<string, number>)[e.cls] ?? 6;
 const PAVED = (c: number) => c === 1 || c === 12 || c === 6;

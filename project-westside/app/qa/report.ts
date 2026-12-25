@@ -11,4 +11,7 @@ R.accuracy.push(['Building height against mapped height', `${Math.abs(h.p10_p25_
 if (A.roofs) R.accuracy.push(['Roof surface against raw lidar', `${A.roofs.median_rmse_m} m typical error`, `${n(A.roofs.samples)} buildings`]);
 const read = (re: RegExp) => fs.readdirSync('qa/out').filter(x => re.test(x)).map(x => J('qa/out/' + x)); let total = 0, ok = 0;
 for (const m of ['bike', 'walk']) { const q = read(new RegExp(`^robot-${m}`)), S = (k: string) => q.reduce((a, r) => a + r[k], 0); total += S('edges'); ok += S('passed'); if (q.length !== 8) throw new Error(`${m}: ${q.length} of 8 robot shards present`); R.qa.push([m === 'bike' ? 'Ride every legal bike segment' : 'Walk every legal walking segment', `${n(S('passed'))} of ${n(S('edges'))}`, `${n(Math.round(S('km')))} km, ${S('belowTerrain')} falls through the ground`]); }
-const w = J('qa/out/sidewalk-summary.json'); if (w) R.qa.push(...w.report); const d = J('qa/out/drive-summary.json'); if (d?.report) R.qa.push(...d.report); fs.writeFileSync('public/data/report.json', JSON.stringify(R)); console.log(R);
+const w = J('qa/out/sidewalk-summary.json'); if (w) R.qa.push(...w.report); const d = J('qa/out/drive-summary.json');
+if (d?.edges) R.qa.push(['Drive every legal car segment in every legal direction', `${n(d.edges.passed)} of ${n(d.edges.directed)}`, `${n(Math.round(d.edges.km))} km from standing starts`]);
+if (d?.trips) R.qa.push(['Long drives across town, both directions', `${d.trips.passed} of ${d.trips.total}`, `Failures: ${d.trips.trips.filter((t: any) => !t.ok).map((t: any) => t.name + (t.back ? ' (return)' : '')).join('; ') || 'none'}`]);
+fs.writeFileSync('public/data/report.json', JSON.stringify(R)); console.log(R);

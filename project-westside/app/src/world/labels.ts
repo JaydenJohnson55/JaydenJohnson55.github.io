@@ -127,3 +127,7 @@ export class Labels {
   private span(r: TileRaw, id: number): [number, number] { const P = r.bpart; let a = 1e9, b = -1e9; for (let p = 0; p < P.length; p += 9) if (P[p + 8] === id) { a = Math.min(a, P[p + 2] / 100); b = Math.max(b, (P[p + 3] + P[p + 4]) / 100); } return [a, b]; }
 }
 const short = (n: string) => n.replace(/ Avenue$/, ' Ave').replace(/ Boulevard$/, ' Blvd').replace(/ Street$/, ' St').replace(/ Drive$/, ' Dr').replace(/ Place$/, ' Pl').replace(/ Court$/, ' Ct').replace(/ Road$/, ' Rd');
+
+const SHOP = ['food and drink', 'bar', 'hotel', 'shop', 'service', 'arts and culture', 'public place'];
+/** Extra search entries in the same shape as places.json: name, kind, x, z, confidence. */
+export const searchable = (d: LabelData): [string, string, number, number, number][] => [...HERO_INFO.map(h => [h.name, 'building', h.x, h.z, 1] as [string, string, number, number, number]), ...LANDMARK_INFO.filter(l => !/unmapped/.test(l.name)).map(l => [l.name, 'landmark', l.x, l.z, 1] as [string, string, number, number, number]), ...d.buildings.filter(b => b[3]).map(b => [b[3], b[4], b[0], b[1], .95] as [string, string, number, number, number]), ...d.biz.map(b => [b[2], SHOP[b[3]], b[0], b[1], .8] as [string, string, number, number, number])];

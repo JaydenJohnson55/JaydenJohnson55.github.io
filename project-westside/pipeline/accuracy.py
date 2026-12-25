@@ -42,7 +42,7 @@ for t in T:
         b = base[k]; s, n = ring[b[0]]; poly = shapely.Polygon(np.c_[x0 + pts[s:s + n, 0], y1 - pts[s:s + n, 1]])
         if not 80 < poly.area < 3000 or b[7] & 1 or not poly.is_valid: continue
         near = [bl[i] for i in bt.query(poly.buffer(-1), predicate="intersects")]
-        if len(near) == 1 and near[0]["height"] and not b[7] & 4: bh.append((b[3] + b[4] - b[2]) / 100 - .6 - near[0]["height"])
+        if len(near) == 1 and near[0]["height"] and not b[7] & 4: bh.append((int((P[P[:, 8] == b[8]][:, 3] + P[P[:, 8] == b[8]][:, 4]).max()) - b[2]) / 100 - .6 - near[0]["height"])
         if len([1 for i in bt.query(poly.buffer(5), predicate="intersects")]) > 1: continue       # isolated buildings only
         cx, cy = int(poly.bounds[0]) - 8, int(poly.bounds[3]) + 8; ww, hh = int(poly.bounds[2]) + 8 - cx, cy - int(poly.bounds[1]) + 8; j, i = Y1 - cy, cx - X0
         if min(i, j) < 0 or i + ww > W or j + hh > H: continue

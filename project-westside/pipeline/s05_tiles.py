@@ -116,7 +116,7 @@ def ground(bx):
     under = U([b["g"] for b in (B[i] for i in BT.query(big)) if not b["open"]])
     R = U(road).buffer(2.5, quad_segs=3).buffer(-2.5, quad_segs=3); R = R.difference(under.buffer(.25))
     # A mapped sidewalk is better evidence than an assumed road width: where one runs along inside the drawn road, the curb moves in.
-    core = U([s["ground"].buffer(max(3.2 if not s["one"] else 2.6, s["w"] / 2 - 3.2), cap_style="flat") for s in near if s["cls"] in CARS and s["sub"] not in ("alley", "driveway")])
+    core = U([s["ground"].buffer(max(3.2 if not s["one"] else 2.6, s["w"] / 2 - 3.2), quad_segs=3) for s in near if s["cls"] in CARS and s["sub"] not in ("alley", "driveway")])
     keep = [l.buffer(1.15) for s in near if s["cls"] == "footway" and s["sub"] not in ("crosswalk", "cycle_crossing") for l in lines(s["ground"].intersection(R).difference(core)) if l.length > 16]
     # Closing afterwards removes short bulges that would leave the curb jutting into a lane.
     if keep: R = R.difference(U(keep)).buffer(2.2, quad_segs=2).buffer(-2.6, quad_segs=2).buffer(.4, quad_segs=2).intersection(R)
