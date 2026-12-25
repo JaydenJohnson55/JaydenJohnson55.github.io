@@ -428,7 +428,7 @@ def build(t):
     sec["bpart"] = np.array(P, np.int32).reshape(-1, 9); sec["bring"] = np.array(ring, np.int32).reshape(-1, 2); sec["bpts"] = np.round(np.array(pts).reshape(-1, 2)).astype(np.int16)
     # trees and furniture
     foot = U([s["ground"].buffer(.85) for s in near if s["cls"] in ("footway", "path", "pedestrian", "unknown", "cycleway")]); solid = U([B[i]["g"].buffer(.4) for i in BT.query(bx.buffer(10))])
-    bad = shapely.unary_union([R.buffer(.45), cls.get(ALLEY, Polygon()).buffer(.3), foot, cls.get(PATH, Polygon()).buffer(.3), cls.get(RAILBED, Polygon()).buffer(1), solid, U([LineString(d["P"]).buffer(d["w"] / 2 + .6) for d in F["decks"] if bx.intersects(Point(d["P"][0])) or bx.intersects(Point(d["P"][-1]))])]); okr = bx.difference(bad); shapely.prepare(bad)
+    bad = shapely.unary_union([R.buffer(.45), cls.get(ALLEY, Polygon()).buffer(.3), foot, cls.get(PATH, Polygon()).buffer(.3), cls.get(RAILBED, Polygon()).buffer(1), solid, U([LineString(d["P"]).buffer(d["w"] / 2 + .6) for d in F["decks"] if bx.intersects(Point(d["P"][0])) or bx.intersects(Point(d["P"][-1]))])]); okr = bx.difference(bad); shapely.prepare(bad); badf = shapely.unary_union([bad, R.buffer(.95)]); okf = bx.difference(badf); shapely.prepare(badf)
     T = F["trees"]; T = T[(T[:, 0] >= x0) & (T[:, 0] < x1) & (T[:, 1] > y0) & (T[:, 1] <= y1)]; out = []
     for x, y, hh, r, palm in T:
         q = nudge((x, y), bad, okr, 3.6); stats["tree_seen"] += 1
@@ -439,7 +439,7 @@ def build(t):
     M = np.array(M, np.uint16).reshape(-1, 9); sec["mark"] = M[:, :8]; sec["markc"] = M[:, 8].astype(np.uint8)
     A = F["furn"]; A = A[(A[:, 1] >= x0) & (A[:, 1] < x1) & (A[:, 2] > y0) & (A[:, 2] <= y1)]; out = []; rl_ = [(s["g"], s) for s in near if s["cls"] in CARS]; rt = shapely.STRtree([g for g, _ in rl_]) if rl_ else None
     for k, x, y in A:
-        q = nudge((x, y), bad, okr, 9 if k in (1, 2) else 5)
+        q = nudge((x, y), badf, okf, 9 if k in (1, 2) else 5)
         if q is None: continue
         a = 0.0
         if rt is not None:

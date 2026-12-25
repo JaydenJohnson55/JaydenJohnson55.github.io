@@ -4,6 +4,7 @@ import { gunzipJson } from './world/format';
 import { CollisionWorld } from './world/collide';
 import { Streamer } from './world/streamer';
 import { Sky } from './world/sky';
+import { Lamps } from './world/lamps';
 import { U } from './world/materials';
 import { EF, Nav, type Edge } from './world/nav';
 import { Controller, DT, idle, type Input, type Mode } from './player/controller';
@@ -37,6 +38,7 @@ async function boot() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, .12, 14000), sky = new Sky(); scene.fog = sky.fog; scene.add(sky.group);
   const man = await json<Manifest>('manifest.json'), world = new CollisionWorld(), stream = new Streamer(world, man.tiles, BASE); scene.add(stream.group);
   void sky.backdrop(BASE, man.backdrop).catch(e => console.warn('backdrop', e));
+  const lamps = new Lamps(stream); scene.add(lamps.group);
   const me = new Controller(world), avatar = new Avatar(); scene.add(avatar.root);
   const landmarks = new Landmarks(world, stream); scene.add(landmarks.group); const heroes = new Heroes(world, stream); scene.add(heroes.group); stream.onTile = raw => { landmarks.tile(raw); heroes.tile(raw); labels?.tile(raw); }; let labels: Labels | null = null;
   const map = new MapView(man, BASE, $<HTMLCanvasElement>('#mini canvas'), $<HTMLCanvasElement>('#big'), $('#north'));
@@ -135,7 +137,7 @@ async function boot() {
     else if (first) { camPos.set(x - Math.sin(me.yaw) * .1, y + eye, z - Math.cos(me.yaw) * .1); cam.position.copy(camPos); cam.rotation.set(look.pitch + me.pitch * .5, a, me.lean * .55, 'YXZ'); }
     else { const d = car ? 7.6 : me.mode === 'bike' ? 4.6 : 3.6, up = (car ? 2.3 : 1.75) - look.pitch * d; let k = 1; for (let i = 1; i <= 8; i++) { const cx = x + Math.sin(a) * d * i / 8, cz = z + Math.cos(a) * d * i / 8; if (world.crosses(x, z, cx, cz, y + .8) || (i > 1 && world.resolve(cx, cz, y + .8, .12, .8).hit)) { k = (i - 1) / 8; break; } } const cx = x + Math.sin(a) * d * Math.max(.18, k), cz = z + Math.cos(a) * d * Math.max(.18, k), g = world.surface(cx, cz, y + 1, 1); cam.position.set(cx, Math.max(y + up, (g?.y ?? y) + .4), cz); cam.lookAt(x - Math.sin(a) * 1.5, y + 1.45, z - Math.cos(a) * 1.5); }
     const save3 = { x: me.x, y: me.y, z: me.z }; me.x = x; me.y = y; me.z = z; avatar.update(me, dt, playing && spawned); Object.assign(me, save3); if (first && playing) { me.x = x; me.y = y; me.z = z; avatar.firstPerson(true, me); Object.assign(me, save3); }
-    sky.update(cam, focus, now / 1000, stream.radius); life?.update(dt, focus, 1 - sky.day); landmarks.update(dt, now / 1000, focus, 1 - sky.day); heroes.update(dt, now / 1000, focus, 1 - sky.day);
+    sky.update(cam, focus, now / 1000, stream.radius); lamps.update(focus, now, 1 - sky.day); life?.update(dt, focus, 1 - sky.day); landmarks.update(dt, now / 1000, focus, 1 - sky.day); heroes.update(dt, now / 1000, focus, 1 - sky.day);
     if (route && follow) { if (follow !== pilot) follow.step(me, 0); if (now - rT > 1500) { rT = now; drawRoute(); } if (follow.done) endRoute(); }
     if (playing && now - hudT > 90) { hudT = now; const v = Math.abs(me.speed); $('#speed output').textContent = String(Math.round(v * (kmh.checked ? 3.6 : 2.23694))); $('#speed span').textContent = kmh.checked ? 'km/h' : 'mph'; const n = nameAt(me.x, me.z), d = district(me.x, me.z), key = n + d; if (key !== blade) { blade = key; $('#blade b').textContent = n || d || 'Santa Monica Beach'; $('#blade span').textContent = n ? d : ''; } map.marks.x = me.x; map.marks.z = me.z; map.marks.yaw = me.yaw + (me.mode === 'bike' ? 0 : 0); map.drawMini(); if (route && follow) { const m = (follow.total - follow.s); $('#guide span').textContent = `${(m / 1609.34).toFixed(1)} mi left, about ${Math.max(1, Math.round(m / (me.mode === 'car' ? 10 : me.mode === 'bike' ? 5 : 1.4) / 60))} min`; } }
     cam.updateMatrixWorld(); labels?.update(cam, innerWidth, innerHeight, now, 1 - sky.day, playing);

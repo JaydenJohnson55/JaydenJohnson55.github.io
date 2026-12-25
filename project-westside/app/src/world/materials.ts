@@ -39,7 +39,7 @@ vec3 asphalt(vec2 p,vec2 q,float near,float age){
   c*=1.+ag*.62+(k.g-.5)*.22; gBump=f.r*.0045*near;
   vec2 cell=floor(q/vec2(9.,5.)); float id=h21(cell); vec2 u=fract(q/vec2(9.,5.))*vec2(9.,5.); vec2 sz=vec2(1.2+2.6*h21(cell+7.),.8+1.2*h21(cell+3.)); float pd=box2(u,vec2(4.5,2.5),sz);
   if(id>.86){ float in_=1.-smoothstep(0.,.03,pd); c=mix(c,vec3(.082,.084,.088)*(1.+ag*.5),in_*.75); c*=1.-.35*line(pd,.03); }
-  float cr=cracks(p); c=mix(c,vec3(.055,.055,.058),cr*.75); gBump+=cr*.004*near; return c; }
+  float cr=cracks(p); c=mix(c,vec3(.06,.06,.063),cr*.55); gBump+=cr*.004*near; return c; }
 vec3 concrete(vec2 p,vec2 q,float near,float size,vec3 base){
   vec4 f=tx(p*.7), l=tx(p*.019); vec2 id=floor(q/size); float s=h21(id); vec3 c=base*(1.+(s-.5)*.17+(l.g-.5)*.3+(f.b-.5)*(.1+.25*near));
   c=mix(c,c*vec3(1.05,1.,.93),h21(id+9.)); float j=max(joint(q.x/size,.006/size*1.5),joint(q.y/size,.006/size*1.5)); c*=1.-.42*j;
