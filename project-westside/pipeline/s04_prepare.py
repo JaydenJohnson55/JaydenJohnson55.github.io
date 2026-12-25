@@ -1,0 +1,230 @@
+"""Fuse vectors + DEM + lidar into world features: heights, building massing, road widths, decks, trees, furniture."""
+import hashlib, json, pickle, sys, time
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np, rasterio, rasterio.features, rasterio.merge, shapely
+from rasterio.transform import from_origin
+from scipy import ndimage as ndi
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import substring
+from config import *
+from area import load, name, study, tiles, tile_box
+from buildings import buildings
+
+X0, Y0, X1, Y1 = 359424, 3761408, 371200, 3769088
+W, H = X1 - X0, Y1 - Y0
+TF = from_origin(X0, Y1, 1, 1)
+MSL = 0.8                      # mean sea level in NAVD88 at Santa Monica (NOAA 9410840), rounded
+
+def dem():
+    f = WORK / "dem1m.npy"
+    if f.exists(): return np.load(f)
+    srcs = [rasterio.open(RAW / "dem" / f"{t}.tif") for t in DEM_TILES]
+    a, _ = rasterio.merge.merge(srcs, bounds=(X0, Y0, X1, Y1), res=1, nodata=-9999)
+    a = a[0]; np.save(f, a); return a
+
+def sample(a, x, y):
+    i = np.clip((np.asarray(x) - X0).astype(int), 0, W - 1); j = np.clip((Y1 - np.asarray(y)).astype(int), 0, H - 1)
+    return a[j, i]
+
+def lattice(d, st):
+    """4 m posts over the raster window; ocean floor is a synthetic gentle slope (no bathymetry source)."""
+    f = np.where(d < -50, np.nan, d); bad = np.isnan(f)
+    ocean = rasterio.features.rasterize([(st["ocean"].intersection(box(X0, Y0, X1, Y1)), 1)], (H, W), transform=TF).astype(bool)
+    f[bad] = 0; sm = ndi.uniform_filter(f, 3)
+    dist = ndi.distance_transform_edt(ocean)
+    sm = np.where(ocean, np.minimum(sm, MSL - 0.1 - np.minimum(dist * 0.035, 9)), sm)
+    n = int(GRID); r = np.pad(sm, ((0, 1), (0, 1)), mode="edge")[::n, ::n]
+    np.save(WORK / "lattice.npy", r.astype(np.float32)); return r
+
+def flag_ranges(seg, flag):
+    out = []
+    for r in seg["road_flags"] or []:
+        if flag in (r["values"] or []): out.append(tuple(r["between"] or (0, 1)))
+    if seg["subtype"] == "rail":
+        for r in seg["rail_flags"] or []:
+            if flag in (r["values"] or []): out.append(tuple(r["between"] or (0, 1)))
+    return out
+
+DEFW = dict(motorway=22, trunk=20, primary=21, secondary=17, tertiary=12.6, residential=10.6, unclassified=10, living_street=8,
+            pedestrian=8, service=5, track=3.5, cycleway=3.6, path=2.2, footway=1.8, steps=2.4, unknown=2.0)
+CARS = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service"}
+
+def num(v):
+    try: return float(str(v).split(";")[0].replace("m", "").strip())
+    except (TypeError, ValueError): return None
+
+def bike_sides(t):
+    """-> (left, right) in {'', 'lane', 'track', 'shared'}, digitised direction"""
+    def k(v): return "" if not v or v in ("no", "none", "separate") else "track" if "track" in v else "lane" if "lane" in v and "shared" not in v else "shared" if v in ("shared_lane", "shared", "share_busway") else ""
+    both = k(t.get("cycleway:both") or t.get("cycleway"))
+    L = k(t["cycleway:left"]) if "cycleway:left" in t else both; R = k(t["cycleway:right"]) if "cycleway:right" in t else both
+    if t.get("oneway") == "yes" and "cycleway" in t and "cycleway:left" not in t: L = ""
+    return L, R
+
+def segments(low, lat, st):
+    tags = json.loads((RAW / "osm_tags.json").read_text())["ways"]
+    area = box(*st["area"].buffer(400).bounds); rows = [r for r in load("segment") if r["g"].intersects(area) and r["subtype"] != "water"]
+    side = [r["g"] for r in rows if r["subclass"] == "sidewalk"]; tree = shapely.STRtree(side); out = []; meas = 0
+    for r in rows:
+        way = next((s["record_id"].split("@")[0] for s in r["sources"] if (s["record_id"] or "").startswith("w")), None)
+        t = tags.get(way[1:], {}) if way else {}; c = r["class"] if r["subtype"] == "road" else "rail"
+        one = t.get("oneway") in ("yes", "-1") ; L, R = bike_sides(t); lanes = num(t.get("lanes"))
+        w = num(t.get("width")); wsrc = "osm-width" if w else "class-default"
+        if not w:
+            w = DEFW.get(c, 5)
+            if c == "service": w = dict(alley=5.6, parking_aisle=5.5, driveway=3.6).get(r["subclass"], 5)
+            if c in CARS - {"service"}:
+                if lanes:
+                    lw = 3.6 if c in ("motorway", "trunk") else 3.2
+                    park = 0 if c in ("motorway", "trunk") or r["subclass"] == "link" else 2.3 * (1 if one else 2)
+                    w = lanes * lw + park + (3 if c == "motorway" else 0) + 1.7 * ((L == "lane") + (R == "lane")); wsrc = "lanes-derived"
+                    if c == "residential": w = max(w, 9.6 if not one else 7)
+                elif one or r["subclass"] == "link": w = min(w, 8) if c != "motorway" else w
+        # Mapped sidewalks bound the curb line: keep the curb at least 1 m inside the nearest parallel sidewalk centreline.
+        if c in CARS - {"motorway", "trunk"} and r["g"].length > 25 and r["subclass"] in (None, "link"):
+            pts = [r["g"].interpolate(f, True) for f in np.linspace(.2, .8, 7)]; ds = []
+            for p in pts:
+                q = tree.query(p, predicate="dwithin", distance=20)
+                if len(q): ds.append(min(side[i].distance(p) for i in q))
+            if len(ds) >= 4:
+                lim = 2 * (float(np.median(ds)) - 1.0); meas += 1
+                if lim < w and lim > 5: w = lim; wsrc = "sidewalk-bounded"
+        out.append(dict(id=r["id"], way=way, cls=c, sub=r["subclass"] or "", name=name(r) or "", g=shapely.force_2d(r["g"]), w=round(w, 2), wsrc=wsrc, one=one, rev=t.get("oneway") == "-1",
+                        lanes=int(lanes) if lanes else 0, bl=L, br=R, bridge=flag_ranges(r, "is_bridge"), tunnel=flag_ranges(r, "is_tunnel") + flag_ranges(r, "is_covered") * (c == "service"),
+                        conn=[(k["connector_id"], k["at"]) for k in r["connectors"] or []], tags={k: v for k, v in t.items() if k in ("bicycle", "foot", "access", "surface", "oneway:bicycle", "crossing", "sidewalk")},
+                        acc=[a["access_type"] + ":" + ",".join((a["when"] or {}).get("mode") or []) + ":" + ((a["when"] or {}).get("heading") or "") for a in r["access_restrictions"] or []]))
+    print(len(out), "segments;", meas, "had sidewalks to bound the curb; tagged", sum(bool(o["tags"]) or o["lanes"] > 0 for o in out), flush=True)
+    return out
+
+def terrain_y(lat, x, y):
+    """Same triangle interpolation as the runtime (cell diagonal NW->SE)."""
+    u = (np.asarray(x) - X0) / GRID; v = (Y1 - np.asarray(y)) / GRID
+    i = np.clip(np.floor(u).astype(int), 0, lat.shape[1] - 2); j = np.clip(np.floor(v).astype(int), 0, lat.shape[0] - 2); u = u - i; v = v - j
+    a, b, c, d = lat[j, i], lat[j, i + 1], lat[j + 1, i], lat[j + 1, i + 1]
+    return np.where(u >= v, a + u * (b - a) + v * (d - b), a + v * (c - a) + u * (d - c))
+
+def repair_ground(segs, low, d):
+    """The bare-earth DEM removes bridge approaches along with the bridge, and is too smooth across hillside roads.
+    1) Near bridge ends, connected road bands that sit above the DEM in lidar are raised to the measured surface.
+    2) Roads with a steep cross-fall are levelled to their own centreline."""
+    d = d.copy(); lo = ndi.minimum_filter(np.where(low > 900, 999, low), 3); br = [s for s in segs if s["bridge"] and s["cls"] != "steps"]
+    span = rasterio.features.rasterize([(substring(s["g"], a, b, True).buffer(s["w"] / 2 + 1, cap_style="flat"), 1) for s in br for a, b in s["bridge"] if (b - a) * s["g"].length > 1.5], (H, W), transform=TF).astype(bool)
+    byc = defaultdict(list)
+    for q in segs:
+        if q["cls"] != "steps":
+            for c, _ in q["conn"]: byc[c].append(q)
+    ground = [s for s in segs if s["cls"] != "steps"]; tr = shapely.STRtree([s["g"] for s in ground]); n = 0; done = np.zeros((H, W), bool)
+    for s in br:
+        for a, b in s["bridge"]:
+            for t in (a, b):
+                p = s["g"].interpolate(t, True); x0, y1 = int(p.x) - 45, int(p.y) + 45; i, j = x0 - X0, Y1 - y1
+                if i < 0 or j < 0 or i + 90 > W or j + 90 > H: continue
+                # only streets joined to this bridge end (two hops) are approaches; anything else nearby may pass underneath
+                hop = {id(q): q for q in (ground[k] for k in tr.query(p.buffer(2.5), predicate="intersects"))}
+                for _ in range(2):
+                    for q in list(hop.values()):
+                        for c, at in q["conn"]:
+                            if q["g"].interpolate(at, True).distance(p) < 40: hop.update({id(r): r for r in byc[c]})
+                tf = from_origin(x0, y1, 1, 1); near = [q["g"].buffer(q["w"] / 2 + 1.5) for q in hop.values() if not q["tunnel"]]; under = [ground[k]["g"].buffer(ground[k]["w"] / 2) for k in tr.query(p.buffer(60), predicate="intersects") if id(ground[k]) not in hop and ground[k]["cls"] in CARS]
+                if not near: continue
+                m = rasterio.features.rasterize([(g, 1) for g in near], (90, 90), transform=tf).astype(bool) & ~span[j:j + 90, i:i + 90]
+                if under: m &= ~rasterio.features.rasterize([(g, 1) for g in under], (90, 90), transform=tf).astype(bool)
+                L = lo[j:j + 90, i:i + 90]; D = d[j:j + 90, i:i + 90]; m &= (L - D > .3) & (L - D < 14) & (L < 900)
+                lab, _ = ndi.label(m, np.ones((3, 3))); yy, xx = np.mgrid[0:90, 0:90]; hit = set(lab[(xx - 45) ** 2 + (yy - 45) ** 2 < 36].ravel()) - {0}
+                if not hit: continue
+                m = np.isin(lab, list(hit)); sm = ndi.median_filter(np.where(L < 900, L, D), 5); D[m] = sm[m]; n += int(m.sum()); done[j:j + 90, i:i + 90] |= m
+    k = 0
+    for s in segs:
+        if s["cls"] not in CARS or s["bridge"] or s["tunnel"] or s["g"].length < 6: continue
+        g = s["g"]; t = np.arange(0, g.length, .5); P = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); T = np.gradient(P, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-6)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]; hw = s["w"] / 2
+        e = np.abs(sample(d, P[:, 0] + hw * N[:, 0], P[:, 1] + hw * N[:, 1]) - sample(d, P[:, 0] - hw * N[:, 0], P[:, 1] - hw * N[:, 1])) / s["w"]
+        steep = ndi.maximum_filter1d(e, 21) > .16
+        if not steep.any(): continue
+        c = ndi.uniform_filter1d(ndi.median_filter(sample(d, P[:, 0], P[:, 1]), 9, mode="nearest"), 15, mode="nearest"); k += int(steep.sum()) // 2
+        for o in np.arange(-hw - 3.5, hw + 3.6, .5):
+            w = min(1, max(0, (hw + 3.5 - abs(o)) / 1.5)); X = P[steep, 0] + o * N[steep, 0]; Y = P[steep, 1] + o * N[steep, 1]; i = np.clip((X - X0).astype(int), 0, W - 1); j = np.clip((Y1 - Y).astype(int), 0, H - 1); d[j, i] = d[j, i] * (1 - w) + c[steep] * w
+    print(f"ground repair: {n} m2 of bridge approach restored, {k} m of hillside road levelled", flush=True); return d
+
+def elevated_rail(segs, low, d):
+    """OSM often ends the bridge tag before the viaduct ends, so rail structures are read from lidar instead."""
+    for s in segs:
+        if s["cls"] != "rail" or s["tunnel"] or s["g"].length < 12: continue
+        t = np.arange(0, s["g"].length, 3); P = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], t)); z = sample(low, P[:, 0], P[:, 1]); up = ndi.median_filter((np.where(z > 900, 0, z - sample(d, P[:, 0], P[:, 1])) > 1.0).astype(np.uint8), 9, mode="nearest"); lab, n = ndi.label(up)
+        r = [(float(t[lab == k][0] / s["g"].length), float(min(1, (t[lab == k][-1] + 3) / s["g"].length))) for k in range(1, n + 1) if (lab == k).sum() > 4]
+        if r: s["bridge"] = r
+
+def decks(segs, low, lat, d1):
+    """Bridges, elevated rail and stairs: ribbon with height measured from lidar minima along the way."""
+    out = []
+    for si, s in enumerate(segs):
+        rng = s["bridge"] if s["cls"] != "steps" else [(0, 1)]
+        for a, b in rng:
+            g = substring(s["g"], a, b, True)
+            if g.length < 1.5 or g.geom_type != "LineString": continue
+            n = max(2, int(np.ceil(g.length / (1.5 if s["cls"] == "steps" else 3))) + 1); t = np.linspace(0, g.length, n)
+            P = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); D = np.gradient(P, axis=0); D /= np.maximum(np.hypot(*D.T), 1e-6)[:, None]; N = np.c_[-D[:, 1], D[:, 0]]
+            hw = s["w"] / 2; thin = s["w"] < 4.5 and s["cls"] != "steps"; off = np.linspace(-hw - .9, hw + .9, 7) if thin else np.linspace(-hw * .7, hw * .7, 7); z = np.stack([sample(low, P[:, 0] + o * N[:, 0], P[:, 1] + o * N[:, 1]) for o in off], 1)
+            z = np.where((z > 900) | (z < -5), np.nan, z); ty = terrain_y(lat, P[:, 0], P[:, 1])
+            with np.errstate(all="ignore"): y = np.nanpercentile(z, 85 if thin else 60, axis=1)
+            y = np.where(np.isnan(y), np.interp(t, t[~np.isnan(y)], y[~np.isnan(y)]) if (~np.isnan(y)).any() else ty, y)
+            k = 5 if n > 6 else 3; y = ndi.median_filter(y, k, mode="nearest"); y = ndi.uniform_filter1d(y, k, mode="nearest"); y = np.maximum(y, ty + 0.02)
+            out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
+    # Weld shared ends: bridge pieces meeting at one point must agree on height; free ends run 7 m onto solid ground.
+    ends = defaultdict(list)
+    for d in out:
+        for e in (0, -1): ends[tuple(np.round(d["P"][e], 1))].append((d, e))
+    def shift(d, e, dl):
+        m = len(d["y"]); L = min(m, max(2, int(abs(dl) / .25) + 2)); w = np.zeros(m); r = np.linspace(1, 0, L)
+        if e == 0: w[:L] = r
+        else: w[-L:] = r[::-1]
+        d["y"] = d["y"] + dl * w
+    free = []
+    for v in ends.values():
+        if len(v) > 1:
+            h = float(np.mean([d["y"][e] for d, e in v]))
+            for d, e in v: shift(d, e, h - d["y"][e])
+        else: free += v
+    for d, e in free:
+        off = 0 if d["cls"] in CARS | {"rail"} else CURB
+        if d["cls"] == "steps":
+            shift(d, e, d["ty"][e] + off - d["y"][e]); continue
+        T = d["P"][e] - d["P"][1 if e == 0 else -2]; T /= np.hypot(*T) or 1; R = np.array([3, 5, 7] if d["w"] < 4.5 else [3, 5, 7, 9, 12, 15, 18]); X = np.array([d["P"][e] + T * q for q in R]); g = terrain_y(lat, X[:, 0], X[:, 1])
+        ok = np.nonzero(np.abs(g + off - d["y"][e]) < .25 + .07 * R)[0]
+        if not len(ok): d["open_end"] = True; continue          # no ground at deck level: report it, do not fake a ramp
+        k = max(1, int(ok[0])); X, g, R = X[:k + 1], g[:k + 1], R[:k + 1]; t = R / R[-1]; y = d["y"][e] * (1 - t) + (g[-1] + off + .015) * t; y = np.maximum(y, g + off + .015); N = np.repeat(d["N"][e][None], len(R), 0)
+        if e == 0: d["P"] = np.vstack([X[::-1], d["P"]]); d["N"] = np.vstack([N, d["N"]]); d["y"] = np.r_[y[::-1], d["y"]]; d["ty"] = np.r_[g[::-1], d["ty"]]
+        else: d["P"] = np.vstack([d["P"], X]); d["N"] = np.vstack([d["N"], N]); d["y"] = np.r_[d["y"], y]; d["ty"] = np.r_[d["ty"], g]
+    print("deck ends without ground at deck level:", sum("open_end" in d for d in out), [(segs[d["seg"]]["cls"], segs[d["seg"]]["name"], [round(float(q)) for q in d["P"][0] - [E0, N0]]) for d in out if "open_end" in d][:12])
+    print(len(out), "decks", flush=True); return out
+
+# ---------------------------------------------------------------- trees & furniture
+def trees(top, low, mult, cnt, d1, blds, segs, st):
+    n = np.clip(top - d1, 0, 60); n[top < -900] = 0
+    bm = rasterio.features.rasterize([(b["g"].buffer(1.2), 1) for b in blds], (H, W), transform=TF).astype(bool)
+    dk = rasterio.features.rasterize([(s["g"].buffer(s["w"] / 2 + 3), 1) for s in segs if s["bridge"]] or [(Point(0, 0).buffer(1), 1)], (H, W), transform=TF).astype(bool)
+    pw = [r["g"].buffer(2) for r in load("infrastructure", ["class"]) if r["class"] in ("power_line",) and r["g"].intersects(box(X0, Y0, X1, Y1))]
+    if pw: dk |= rasterio.features.rasterize([(p, 1) for p in pw], (H, W), transform=TF).astype(bool)
+    veg = (n > 2.8) & ~bm & ~dk; veg &= ndi.uniform_filter(((mult > 0) & veg).astype(np.float32), 5) > .12     # leaves split pulses; walls and poles rarely do
+    veg = ndi.binary_opening(veg, np.ones((2, 2))); s = ndi.gaussian_filter(np.where(veg, n, 0), 1.0)
+    pk = (s == ndi.maximum_filter(s, size=5)) & (s > 2.4); big = (s == ndi.maximum_filter(s, size=9)); pk &= big | (s > 9) & (s == ndi.maximum_filter(s, size=5)) & (ndi.uniform_filter(veg.astype(np.float32), 7) < .5)
+    j, i = np.nonzero(pk); lab = np.zeros((H, W), np.int32); lab[j, i] = np.arange(1, len(j) + 1)
+    from skimage.segmentation import watershed
+    ws = watershed(-s, lab, mask=veg); area = np.bincount(ws.ravel(), minlength=len(j) + 1)[1:]
+    hgt = ndi.maximum(n, ws, np.arange(1, len(j) + 1)) if len(j) else np.array([]); ok = area >= 4
+    x = X0 + i[ok] + .5; y = Y1 - j[ok] - .5; h = np.asarray(hgt)[ok]; r = np.sqrt(area[ok] / np.pi)
+    palm = (h > 8) & (r < 3.0) & (h / np.maximum(r, .5) > 4.2)
+    print(len(x), "trees from lidar canopy;", int(palm.sum()), "palm-shaped", flush=True)
+    return np.c_[x, y, h, np.clip(r, .8, 9), palm]
+
+FUR = dict(street_lamp=0, traffic_signals=1, stop=2, bus_stop=3, bench=4, bicycle_parking=5, bicycle_rental=6, fire_hydrant=7, post_box=8, waste_basket=9, drinking_water=10, bollard=11, power_pole=12, utility_pole=12, fountain=13, lighting=0, picnic_table=4)
+
+if __name__ == "__main__":
+    t0 = time.time(); st = study(); d = dem()
+    z = np.load(WORK / "lidar.npz"); top, low, mult, cnt = z["top"], z["low"], z["mult"], z["cnt"]; low = np.where(low > 900, -999, low)
+    dd = np.where(d < -50, 0, d)
+    segs = segments(low, None, st); L9 = np.where(low < -900, 9999, low); elevated_rail(segs, L9, dd); d = np.where(d < -50, d, repair_ground(segs, L9, dd)); dd = np.where(d < -50, 0, d); lat = lattice(d, st)
+    dk = decks(segs, np.where(low < -900, 9999, low), lat, dd)
+    bl = buildings(low, dd, st, segs); tr = trees(top, low, mult, cnt, dd, bl, segs, st)
+    fu = [(FUR[r["class"]], r["g"].centroid.x, r["g"].centroid.y) for r in load("infrastructure", ["class"]) if r["class"] in FUR and r["g"].geom_type in ("Point", "Polygon")]
+    pickle.dump(dict(segs=segs, decks=dk, blds=bl, trees=tr, furn=np.array(fu)), open(WORK / "features.pkl", "wb")); print(f"done {time.time()-t0:.0f}s")
