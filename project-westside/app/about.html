@@ -1,1 +1,44 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Project Westside was built</title>
+<meta name="description" content="Data sources, measured accuracy, known approximations and test results for a 1:1 model of Santa Monica and Mar Vista.">
+<link rel="stylesheet" href="/src/ui/about.css">
+</head>
+<body>
+<header><a href="./">Back to the map</a><h1>How Project Westside was built</h1>
+<p>A true-scale model of Santa Monica and Mar Vista that runs in a browser. The streets, footprints, hills and building heights are data. The finishes are not. This page says which is which.</p></header>
+<main>
+<section><h2>What is measured and what is not</h2>
+<table><thead><tr><th>Part of the city</th><th>Where it comes from</th><th>How far to trust it</th></tr></thead><tbody>
+<tr><td>Street centerlines, paths, bridges</td><td>OpenStreetMap through Overture</td><td>Mapped. Route rules follow the map's one-way, bicycle and access tags.</td></tr>
+<tr><td>Road and lane widths</td><td>Lane counts, sidewalk positions, class defaults</td><td>Approximate</td></tr>
+<tr><td>Ground height</td><td>USGS lidar, 1 m, resampled to a 4 m grid</td><td>Measured. Road approaches next to bridges are repaired from raw lidar.</td></tr>
+<tr><td>Building footprints</td><td>OpenStreetMap and Microsoft through Overture</td><td>Mapped</td></tr>
+<tr><td>Building heights and roof shapes</td><td>USGS lidar point cloud</td><td>Measured for <b data-r="share"></b> of buildings. The rest are flagged as estimates.</td></tr>
+<tr><td>Windows, doors, balconies, materials, colors</td><td>Generated from building type</td><td>Invented to be plausible. Not a record of any real facade.</td></tr>
+<tr><td>Notable buildings and landmarks</td><td>Real footprint and height, hand-modeled detail</td><td>Position and size measured where noted, detail approximate</td></tr>
+<tr><td>Business names</td><td>Overture Places</td><td>Real listings that may be out of date. Sign position, lettering and color are invented. No logos are used.</td></tr>
+<tr><td>Trees</td><td>Detected in lidar canopy</td><td>Position and height measured, species and shape approximate</td></tr>
+<tr><td>Signals, hydrants, benches</td><td>OpenStreetMap</td><td>Mapped, and incomplete</td></tr>
+<tr><td>Cars and people</td><td>Simulation</td><td>Invented</td></tr>
+<tr><td>Mar Vista boundary</td><td>Traced along bounding streets</td><td>Approximate. The city's official polygon was not available.</td></tr>
+</tbody></table>
+<p>Homes are shown only as shapes. Clicking one never shows an address, and no interiors, residents or street photos are used anywhere.</p></section>
+<section><h2>Measured accuracy</h2><div id="acc"><p>Loading results.</p></div></section>
+<section><h2>Robot test results</h2><div id="qa"><p>Loading results.</p></div>
+<p>The robots use the same physics and collision as the player. They count as failed if they get stuck, leave the path, fall through the ground, or pass under a bridge they were meant to cross. Paths that run inside buildings are not modeled, so they are left out and counted separately.</p></section>
+<section><h2>Scale</h2><p>One unit in the model is one meter in UTM zone 11N. That projection shrinks distances here by about 0.02%, so 1 km in the model is about 1,000.2 m on the ground. Nothing is moved or stretched to make it playable.</p></section>
+<section id="sources"><h2>Sources and licenses</h2>
+<ul>
+<li><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, Open Database License 1.0. Roads, paths, footprints, land use and street furniture.</li>
+<li><a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>, release <span data-r="overture"></span>. Transportation and buildings under ODbL, including Microsoft building footprints. Places under CDLA Permissive 2.0, Apache 2.0 and CC0, depending on the source. Addresses under each publisher's open license.</li>
+<li><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a>, Los Angeles 2023 lidar and 1 m elevation model. Public domain.</li>
+<li>Runway end positions and elevations used as an independent check: FAA data through <a href="https://airnav.com/airport/KSMO">AirNav</a>.</li>
+<li><a href="https://threejs.org">Three.js</a>, MIT. Overpass typeface, SIL Open Font License.</li></ul>
+<p>The derived map files served with this page contain OpenStreetMap data and are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. The pipeline that creates them is in the <a href="https://github.com/JaydenJohnson55/JaydenJohnson55.github.io/tree/main/project-westside">project repository</a>.</p></section>
+</main>
+<script type="module" src="/src/about.ts"></script>
+</body>
+</html>

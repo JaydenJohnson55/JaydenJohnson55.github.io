@@ -1,14 +1,17 @@
 {
-  "name": "app",
+  "name": "project-westside",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "1:1 browser model of Santa Monica and Mar Vista",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "data": "mkdir -p public && cp -r ../../westside/data public/",
+    "dev": "vite",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "robots": "sh qa/run.sh && python3 qa/summary.py",
+    "report": "tsx qa/report.ts",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview --outDir ../../westside"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "@fontsource/overpass": "^6.0.0",
     "earcut": "^3.3.0",
@@ -22,5 +25,6 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
-  }
+  },
+  "private": true
 }

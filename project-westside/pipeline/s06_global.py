@@ -14,12 +14,39 @@ def loc(x, y): return x - E0, N0 - y
 def dump(fn, o):
     b = gzip.compress(json.dumps(o, separators=(",", ":")).encode(), 9, mtime=0); (OUT / fn).write_bytes(b); print(fn, len(b) // 1024, "KB")
 
+def car_rules():
+    """Per segment id: evaluated motor-vehicle rules of Overture access_restrictions, keeping their `between` ranges and qualifiers, plus prohibited transitions.
+    Time-of-day rules (`during`) are ignored; vehicle-dimension rules only count when a 1.5 m tall, 1.5 t car would break them."""
+    MV = {"vehicle", "motor_vehicle", "car"}; out = {}
+    for r in load("segment", ["id", "subtype", "access_restrictions", "prohibited_transitions"]):
+        if r["subtype"] != "road": continue
+        rules = []
+        for a in r["access_restrictions"] or []:
+            w = a["when"] or {}; m = set(w.get("mode") or [])
+            if m and not m & MV or w.get("during"): continue
+            if any(not (v["comparison"].startswith("less")) for v in w.get("vehicle") or []): continue          # maximum height, weight or length signs
+            private = bool({"as_private", "as_employee"} & set(w.get("recognized") or []))
+            rules.append((a["access_type"], tuple(a["between"] or (0, 1)), w.get("heading"), private, bool(m), bool(w.get("using") or w.get("recognized"))))
+        out[r["id"]] = (rules, [p for p in r["prohibited_transitions"] or [] if not (p["when"] or {}).get("during") and (not (p["when"] or {}).get("mode") or MV & set(p["when"]["mode"]))])
+    return out
+
+def car_access(rules, mid):
+    """-> (forward ok, backward ok, private) for the part of a segment around `mid`."""
+    R = [r for r in rules if r[1][0] - 1e-6 <= mid <= r[1][1] + 1e-6]; ok = {}
+    for h in ("forward", "backward"):
+        no = any(t == "denied" and hd in (None, h) for t, _, hd, _, _, _ in R)
+        ok[h] = not no or any(t in ("allowed", "designated") and hd in (None, h) and own and not cond for t, _, hd, _, own, cond in R) and not any(t == "denied" and hd == h for t, _, hd, _, _, _ in R)
+    return ok["forward"], ok["backward"], any(t == "allowed" and p for t, _, _, p, _, _ in R)
+
 def nav(F, lat, T):
     """Nodes = Overture connectors. Edge: [a, b, class, name, flags, length_m, polyline dm deltas].
     flags: 1 bike legal, 2 walk legal, 4 one-way for bikes (a->b), 8 bridge, 16 tunnel/covered, 32 bike lane or track, 64 private/no access,
-    128 runs through a building footprint (arcade, garage) whose interior is not modelled"""
+    128 runs through a building footprint (arcade, garage) whose interior is not modelled,
+    256 open to cars (motor-vehicle rules evaluated on their own, private roads excluded; bits 16 and 128 may still make it undrivable), 512 one-way for cars (a->b)
+    turns: prohibited car manoeuvres as lists of directed edges (edge * 2 + 1 when travelled b->a); cut: nodes where the study boundary removed a car road"""
     keep = shapely.unary_union([tile_box(*t) for t in T]); shapely.prepare(keep); names = {}; cls = {}; nodes = {}; ny = {}; E = []; pos = []
     solid = [b["g"].buffer(-.25) for b in F["blds"] if not b["open"]]; ST = shapely.STRtree(solid); import s05_tiles as S5; S5.init(); S5.pier_grid(); thru = 0; pier = shapely.unary_union(S5.PIERS)
+    rules = car_rules(); osm = json.loads((RAW / "osm_tags.json").read_text())["ways"]; parts = defaultdict(list); cut = set(); stat = Counter()
     dk = defaultdict(list)
     for d in F["decks"]: dk[d["seg"]].append(d)
     for si, s in enumerate(F["segs"]):
@@ -33,8 +60,11 @@ def nav(F, lat, T):
         for (a, ca), (b, cb) in zip(con, con[1:]):
             if b - a < 1e-6: continue
             e = substring(g, a, b, True)
-            if e.geom_type != "LineString" or not keep.contains(e): continue
-            mid = (a + b) / 2; over = lambda r: any(p - 1e-6 <= mid <= q + 1e-6 for p, q in r)
+            mid = (a + b) / 2; cf, cb_, cp = car_access(rules.get(s["id"], ([], []))[0], mid); car = c in CARS and (cf or cb_) and not cp and osm.get((s["way"] or "w")[1:], {}).get("service") != "emergency_access"
+            if e.geom_type != "LineString" or not keep.contains(e):
+                if car: cut |= {ca, cb}
+                continue
+            over = lambda r: any(p - 1e-6 <= mid <= q + 1e-6 for p, q in r)
             fl = bike | walk << 1 | one << 2 | (over(s["bridge"]) or c == "steps") << 3 | over(s["tunnel"]) << 4 | bool({"lane", "track"} & {s["bl"], s["br"]} or c == "cycleway") << 5 | priv << 6
             if not over(s["bridge"]) and not over(s["tunnel"]) and any(e.intersection(solid[i]).length > .3 for i in ST.query(e, predicate="intersects")): fl |= 128; thru += 1
             ids = []
@@ -45,7 +75,10 @@ def nav(F, lat, T):
                 for q, p in ((ids[0], e.coords[0]), (ids[1], e.coords[-1])):
                     r = np.hypot(d["P"][:, 0] - p[0], d["P"][:, 1] - p[1]); k = int(r.argmin())
                     if r[k] < 2: ny[q] = max(ny.get(q, -99), float(d["y"][k]))
-            if one and s["rev"]: ids.reverse(); e = e.reverse()
+            flip = bool(one and s["rev"]) or car and not cf and not one
+            if flip: ids.reverse(); e = e.reverse(); cf, cb_ = cb_, cf
+            if car and not cf: car = False; stat["one-way for cars against one-way for bikes, dropped"] += 1
+            fl |= car << 8 | (car and not cb_) << 9; stat["car"] += car; parts[s["id"]].append((ca, cb, len(E) * 2 + flip))
             n = names.setdefault(s["name"], len(names)); k = cls.setdefault(c if not s["sub"] or c not in ("footway", "service") else c + ":" + s["sub"], len(cls))
             xy = np.round((np.asarray(e.coords)[:, :2] - [E0, N0]) * [10, -10]).astype(int); dl = np.vstack([xy[:1], np.diff(xy, axis=0)])
             E.append([ids[0], ids[1], k, n, fl, R1(e.length), dl.ravel().tolist(), round(s["w"], 1)])
@@ -58,8 +91,31 @@ def nav(F, lat, T):
         return a
     for e in E:
         if e[4] & 2: par[find(e[0])] = find(e[1])
+    # a run of directed edges along one segment, from connector p to connector q (None = the single edge touching the given end)
+    def run(seg, p, q, heading=None):
+        L = parts.get(seg, [])
+        if p is None: r = [(d ^ (heading == "backward")) for x, y, d in L if (y if heading == "forward" else x) == q]; return r[:1]
+        if q is None: r = [(d ^ (heading == "backward")) for x, y, d in L if (x if heading == "forward" else y) == p]; return r[:1]
+        for bk in (0, 1):
+            Q = L[::-1] if bk else L; o = []; at = p
+            for x, y, d in Q:
+                if bk: x, y = y, x
+                if x == at: o.append(d ^ bk); at = y
+                if o and at == q: return o
+        return []
+    turns = []; lost = 0
+    for sid, (_, pt) in rules.items():
+        for t in pt:
+            sq = t["sequence"]; hd = (t["when"] or {}).get("heading"); segs = [q["segment_id"] for q in sq]; cons = [q["connector_id"] for q in sq]
+            for h in ([hd] if hd else ["forward", "backward"]):
+                legs = [run(sid, None, cons[0], h)] + [run(g_, cons[i], cons[i + 1]) for i, g_ in enumerate(segs[:-1])] + [run(segs[-1], cons[-1], None, t["final_heading"])]
+                if all(legs):
+                    q = [int(x) for l in legs for x in l]
+                    if all(E[x >> 1][4] & 256 for x in q): turns.append(q)
+                elif sid in parts: lost += 1
+    turns = sorted(set(map(tuple, turns))); print("car edges", stat, "turn bans", len(turns), "via-way", sum(len(q) > 2 for q in turns), "unresolved (mostly outside the area)", lost)
     comp = Counter(find(i) for i in range(len(pos))); print("nav", len(pos), "nodes", len(E), "edges; largest walk component", comp.most_common(1)[0][1] / len(pos))
-    dump("nav.json.gz", dict(cls=list(cls), names=list(names), nodes=[[R1(a - E0), R1(N0 - b), c] for (a, b), c in zip(P, yy)], edges=E))
+    dump("nav.json.gz", dict(cls=list(cls), names=list(names), nodes=[[R1(a - E0), R1(N0 - b), c] for (a, b), c in zip(P, yy)], edges=E, turns=[list(q) for q in turns], cut=sorted(nodes[q] for q in cut if q in nodes)))
 
 # Public-facing venues only. Services, clinics and offices are left out because many are registered to homes.
 GOOD = set("""restaurant casual_eatery coffee_shop bar cafe hotel park art_gallery historic_site fashion_and_apparel_store food_and_beverage_store sporting_goods_store

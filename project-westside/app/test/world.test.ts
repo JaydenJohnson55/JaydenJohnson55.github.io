@@ -6,8 +6,8 @@ const ride = (pts: number[][], mode: 'bike' | 'walk', y?: number, v = 7) => { co
 
 describe('coordinates and tiles', () => {
   it('keeps one shared height on every tile seam', () => { let n = 0; for (const [id, L] of world.tiles) { const [x, z] = id.split('_').map(Number), e = world.tiles.get(`${x + 1}_${z}`), s = world.tiles.get(`${x}_${z + 1}`); for (let i = 0; i < N; i++) { if (e) { expect(L.raw.height[i * N + N - 1]).toBe(e.raw.height[i * N]); n++; } if (s) { expect(L.raw.height[(N - 1) * N + i]).toBe(s.raw.height[i]); n++; } } } expect(n).toBeGreaterThan(60000); });
-  // Independent check: published WGS84 positions, projected here with a separate UTM implementation (not pyproj).
-  it.each([['Ocean Avenue', 'Colorado Avenue', 34.01141, -118.49467], ['Pico Boulevard', 'Lincoln Boulevard', 34.01298, -118.48185]])('%s x %s sits at its published position', (a, b, lat, lon) => { const n = nav.nodes[node(a, b)], [E, Nn] = utm(lat, lon), [e0, n0] = json('manifest.json').origin; expect(Math.hypot(n[0] - (E - e0), n[1] - (n0 - Nn))).toBeLessThan(45); });
+  // Independent check: FAA survey positions and elevations of both runway ends (KSMO 3/21, via airnav.com), projected with a separate UTM implementation.
+  it.each([['3', 34 + .743782 / 60, -(118 + 27.321517 / 60), 126.5], ['21', 34 + 1.154843 / 60, -(118 + 26.835203 / 60), 169.8]])('ground at runway %s threshold matches the FAA elevation', (_, lat, lon, ft) => { const [E, Nn] = utm(lat, lon), [e0, n0] = json('manifest.json').origin; expect(Math.abs(world.terrain(E - e0, n0 - Nn)! - ft * .3048)).toBeLessThan(.6); });
   it('has no holes in the ground mesh around the pier entrance', () => { for (let x = -150; x < 150; x += 7) for (let z = 400; z < 560; z += 7) expect(world.classAt(x, z)).toBeGreaterThanOrEqual(0); });
 });
 describe('routing', () => {
@@ -19,7 +19,7 @@ describe('regressions found by the robot', () => {
   it.each(['Main Street', '4th Street', '11th Street', '14th Street', '20th Street', 'Cloverfield Boulevard'])('%s bridge is ridden on the deck, not through the underpass', name => {
     const es = nav.edges.map((e, i) => [e, i] as const).filter(([e]) => e.name === name && e.fl & EF.BRIDGE && e.fl & EF.BIKE && e.len > 15); expect(es.length).toBeGreaterThan(0);
     for (const [e, i] of es) { const pts = nav.polyline([{ e: i, fwd: true }]), c = new Controller(world); c.spawn(pts[0][0], pts[0][1], Math.atan2(-(pts[1][0] - pts[0][0]), -(pts[1][1] - pts[0][1])), nav.nodes[e.a][2] + .3); const a = new Autopilot(pts, 6); let t = 0, low = 0; while (!a.done && t < e.len) { c.step(a.step(c, DT), DT); t += DT; const hi = world.surface(c.x, c.z, c.y, 9)!; if (hi.deck && hi.y - c.y > 1) low++; } expect(a.done, `${name} edge ${i} stuck at ${c.x.toFixed(1)},${c.z.toFixed(1)}`).toBe(true); expect(low).toBe(0); } });
-  it('walks to the far end of the pier on the deck', () => { const c = new Controller(world); c.mode = 'walk'; expect(c.spawn(-400, 930, 0, 20)).toBe(true); expect(c.y).toBeGreaterThan(5); });
+  it('walks to the far end of the pier on the deck', () => { const c = new Controller(world); c.mode = 'walk'; expect(c.spawn(-480, 976, 0, 20)).toBe(true); expect(c.y).toBeGreaterThan(5); });
 });
 describe('physics', () => {
   it('is deterministic', () => { const run = () => { const c = new Controller(world); c.spawn(-96, 128, .76); const i = idle(); i.fwd = 1; for (let k = 0; k < 900; k++) { i.steer = Math.sin(k / 50) * .2; c.step(i); } return [c.x, c.y, c.z, c.yaw]; }; expect(run()).toEqual(run()); });

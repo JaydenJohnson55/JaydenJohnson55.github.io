@@ -1,3 +1,4 @@
+from shapely.geometry import Point
 """Accuracy report. Reads the SHIPPED tiles and compares them with sources that did not produce the value under test.
 Sampling is stratified over tiles with a fixed seed so the report can be reproduced."""
 import gzip, json, struct
@@ -56,4 +57,10 @@ R["terrain_vs_raw_lidar_on_streets_m"] = dict(samples=len(te), median=q(te, 50)[
 R["footprint_vs_lidar_offset_m"] = dict(samples=len(S), median_abs=q(m, 50)[0], p90=q(m, 90)[0], mean_dx_dy=[round(float(S[:, 0].mean()), 2), round(float(S[:, 1].mean()), 2)], median_iou=q(S[:, 2], 50)[0], note="shift that best aligns an isolated OSM footprint with lidar; search window +/-4 m, 0.5 m step")
 R["height_vs_osm_m"] = dict(samples=len(bh), p10_p25_p50_p75_p90=q(bh, 10, 25, 50, 75, 90))
 R["buildings"] = dict(total=tot, lidar_heights=tot - est, estimated_heights=est, share_measured=round(1 - est / tot, 4))
+# 5. FAA-surveyed runway ends (KSMO 3/21, airnav.com, data effective 2025-11-27): independent of OSM, Overture and the lidar.
+from s04_prepare import terrain_y
+from area import project
+lat = np.load(WORK / "lattice.npy"); rw = next(r["g"] for r in load("infrastructure", ["class"]) if r["class"] == "runway" and r["g"].length > 900 and r["g"].distance(Point(365900, 3764700)) < 1500); R["faa_runway_ends"] = []
+for nm, la, lo, ft in (("3", 34 + .743782 / 60, -(118 + 27.321517 / 60), 126.5), ("21", 34 + 1.154843 / 60, -(118 + 26.835203 / 60), 169.8)):
+    p = project(Point(lo, la)); e = min(p.distance(Point(c)) for c in rw.coords); y = float(terrain_y(lat, np.array([p.x]), np.array([p.y]))[0]); R["faa_runway_ends"].append(dict(runway=nm, horizontal_error_m=round(e, 2), height_error_m=round(y - ft * .3048, 2)))
 (OUT.parent / "accuracy.json").write_text(json.dumps(R, indent=1)); print(json.dumps(R, indent=1))

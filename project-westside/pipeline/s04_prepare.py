@@ -126,7 +126,7 @@ def repair_ground(segs, low, d):
                     for q in list(hop.values()):
                         for c, at in q["conn"]:
                             if q["g"].interpolate(at, True).distance(p) < 40: hop.update({id(r): r for r in byc[c]})
-                tf = from_origin(x0, y1, 1, 1); near = [q["g"].buffer(q["w"] / 2 + 1.5) for q in hop.values() if not q["tunnel"]]; under = [ground[k]["g"].buffer(ground[k]["w"] / 2) for k in tr.query(p.buffer(60), predicate="intersects") if id(ground[k]) not in hop and ground[k]["cls"] in CARS]
+                tf = from_origin(x0, y1, 1, 1); near = [q["g"].buffer(q["w"] / 2 + 1.5) for q in hop.values() if not q["tunnel"]]; under = [ground[k]["g"].buffer(ground[k]["w"] / 2 + 3.5) for k in tr.query(p.buffer(60), predicate="intersects") if id(ground[k]) not in hop and ground[k]["cls"] in CARS]
                 if not near: continue
                 m = rasterio.features.rasterize([(g, 1) for g in near], (90, 90), transform=tf).astype(bool) & ~span[j:j + 90, i:i + 90]
                 if under: m &= ~rasterio.features.rasterize([(g, 1) for g in under], (90, 90), transform=tf).astype(bool)

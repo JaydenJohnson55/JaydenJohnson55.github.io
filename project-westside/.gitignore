@@ -5,3 +5,5 @@ pipeline/work/
 app/qa/out/
 app/dist/
 *.log
+app/public/data/
+app/public/accuracy.json

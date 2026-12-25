@@ -1,0 +1,6 @@
+@import '@fontsource/overpass/latin-400.css'; @import '@fontsource/overpass/latin-600.css'; @import '@fontsource/overpass/latin-800.css';
+:root{--blade:#1d4e7a;--foam:#f6f9fa;--ink:#17242e;--rail:#5c6f7a;--line:#d5dfe3;font:17px/1.6 Overpass,system-ui,sans-serif;color:var(--ink);background:var(--foam)}
+body{margin:0}header{background:var(--blade);color:#fff;padding:32px max(24px,calc(50vw - 460px)) 44px}header a{color:#cfe2f0}h1{font-size:clamp(34px,6vw,54px);line-height:1;letter-spacing:-.03em;font-weight:800;margin:36px 0 16px}header p{max-width:60ch;margin:0}
+main{max-width:920px;margin:auto;padding:16px 24px 72px}section{margin-top:44px}h2{font-size:26px;line-height:1.2;font-weight:800;margin:0 0 14px}p,ul{max-width:70ch}a{color:var(--blade)}
+section>div,section{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.45;margin-bottom:16px}th,td{text-align:left;vertical-align:top;padding:9px 16px 7px 0;border-bottom:1px solid var(--line)}th{font-weight:800}td:nth-child(2){font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid #f1b53d;outline-offset:2px}

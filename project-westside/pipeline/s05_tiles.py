@@ -249,6 +249,7 @@ def deckmesh(bx):
             for k in range(n - 1):
                 m_ = (d["P"][k] + d["P"][k + 1]) / 2 + (d["N"][k]) * (hw if o == 0 else -hw); my = (d["y"][k] + d["y"][k + 1]) / 2
                 if GAPS[d["seg"]].intersects(Point(m_)): continue
+                if my - (d["ty"][k] + d["ty"][k + 1]) / 2 < 2.2 and any(i != d["seg"] and SEG[i]["cls"] in CARS and not SEG[i]["bridge"] and SEG[i]["g"].distance(Point(m_)) < SEG[i]["w"] / 2 + .4 for i in SEGT.query(Point(m_).buffer(12))): continue      # never stand a rail in a roadway below
                 if any(q is not d and abs(q["y"][len(q["y"]) // 2] - my) < 1.5 and q["poly"].contains(Point(m_)) for q in (F["decks"][i] for i in DT_.query(Point(m_)))): continue      # opens onto a neighbouring deck
                 if max(d["y"][k] - d["ty"][k], d["y"][k + 1] - d["ty"][k + 1]) > .7: a, b = V[base + 2 * k + o], V[base + 2 * k + 2 + o]; rails.append((*a, *b))
     for P in PIERS:
