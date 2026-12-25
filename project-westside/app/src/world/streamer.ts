@@ -46,6 +46,7 @@ export class Streamer {
     const g = this.mesh(o.ground, this.gmat, o.y0, o.y1); g.receiveShadow = true; group.add(g);
     if (o.marks.idx.length) { const m = this.mesh(o.marks, this.mmat, 0, 0); m.receiveShadow = true; group.add(m); L.near.push(m); }
     if (o.bld.idx.length) { const m = this.mesh(o.bld, this.bmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); }
+    if (o.det.idx.length) { const m = this.mesh(o.det, this.bmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); L.near.push(m); }
     if (o.deck.idx.length) { const m = this.mesh(o.deck, this.gmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); }
     const q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), mx = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
     for (const kind of [0, 1]) {

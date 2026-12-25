@@ -1,10 +1,10 @@
 /** Off-thread: fetch a tile, decode it and expand it to render-ready buffers. */
 import { applyOverrides } from './overrides';
 import { Buf, type Geo } from './geo';
-import { buildings } from '../buildings/mesh';
+import { buildingDetail, buildings } from '../buildings/mesh';
 import { CLS, CURB, GRID, N, Q, TILE, decodeTile, gunzip, heightAt, isLow, type TileRaw } from './format';
 
-export interface Built { raw: ArrayBuffer; ground: Geo; marks: Geo; bld: Geo; deck: Geo; y0: number; y1: number }
+export interface Built { raw: ArrayBuffer; ground: Geo; marks: Geo; bld: Geo; det: Geo; deck: Geo; y0: number; y1: number }
 
 /** Dominant street bearings in the tile (0-90 degrees), so sidewalk joints and paving line up with the curb without drifting. */
 function bearings(r: TileRaw) {
@@ -26,7 +26,7 @@ function ground(r: TileRaw): Geo {
 /** Marks carry corner coordinates in a.yz (0 or 255): y runs along the direction of travel, z from its left to its right. */
 function marks(r: TileRaw): Geo {
   const B = new Buf(), h = r.height, UP = [.03, .03, .03, CURB + .05, .03, CURB + .015, .022, 0];
-  for (let i = 0; i < r.markc.length; i++) { const o = B.c, c = r.markc[i]; for (let k = 0; k < 4; k++) { const x = r.mark[i * 8 + k * 2] / Q, z = r.mark[i * 8 + k * 2 + 1] / Q, u = k === 1 || k === 2 ? 1 : 0, y = c === 7 ? .035 + u * CURB * .5 + CURB * .1 : c === 14 ? .012 : UP[c] ?? .03; B.v(x, heightAt(h, x, z) + y, z, 0, 1, 0, [32 + c, u * 255, k > 1 ? 255 : 0, 0]); } B.i.push(o, o + 2, o + 1, o, o + 3, o + 2); }
+  for (let i = 0; i < r.markc.length; i++) { const o = B.c, c = r.markc[i]; for (let k = 0; k < 4; k++) { const x = r.mark[i * 8 + k * 2] / Q, z = r.mark[i * 8 + k * 2 + 1] / Q, u = k === 1 || k === 2 ? 1 : 0, y = c === 7 ? .058 + u * .085 : c === 14 ? .012 : UP[c] ?? .03; B.v(x, heightAt(h, x, z) + y, z, 0, 1, 0, [32 + c, u * 255, k > 1 ? 255 : 0, 0]); } B.i.push(o, o + 2, o + 1, o, o + 3, o + 2); }
   for (let i = 0; i < r.curb.length; i += 4) {
     const ax = r.curb[i] / Q, az = r.curb[i + 1] / Q, bx = r.curb[i + 2] / Q, bz = r.curb[i + 3] / Q, l = Math.hypot(bx - ax, bz - az); if (l < .01) continue;
     const ya = heightAt(h, ax, az), yb = heightAt(h, bx, bz), nx = (bz - az) / l, nz = -(bx - ax) / l, w = .15, k = r.curbk?.[i / 4] ?? 0, m = [k & 1 ? 49 : 36, 0, 0, 0], T = CURB + .012, b = .025;
@@ -62,8 +62,8 @@ self.onmessage = async (e: MessageEvent<{ id: string; url: string }>) => {
   try {
     const res = await fetch(url); if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await gunzip(await res.arrayBuffer()), r = applyOverrides(decodeTile(raw)); let y0 = 1e9, y1 = -1e9; for (const v of r.height) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
-    const out: Built = { raw, ground: ground(r), marks: marks(r), bld: buildings(r), deck: decks(r), y0: y0 / 100, y1: y1 / 100 }, tr: Transferable[] = [raw];
-    for (const g of [out.ground, out.marks, out.bld, out.deck]) { tr.push(g.pos.buffer, g.nor.buffer, g.idx.buffer, g.a.buffer); if (g.b) tr.push(g.b.buffer); }
+    const out: Built = { raw, ground: ground(r), marks: marks(r), bld: buildings(r), det: buildingDetail(r), deck: decks(r), y0: y0 / 100, y1: y1 / 100 }, tr: Transferable[] = [raw];
+    for (const g of [out.ground, out.marks, out.bld, out.det, out.deck]) { tr.push(g.pos.buffer, g.nor.buffer, g.idx.buffer, g.a.buffer); if (g.b) tr.push(g.b.buffer); }
     (self as any).postMessage({ id, out }, tr);
   } catch (err) { (self as any).postMessage({ id, err: String(err) }); }
 };

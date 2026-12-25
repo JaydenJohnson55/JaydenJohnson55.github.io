@@ -134,6 +134,8 @@ def ground(bx):
     cv = {k: U(v) for k, v in cov.items()}; sand = cv.get(SAND, Polygon())
     put(PATH, U(path)); put(WALK, U(walk)); put(RAILBED, U(rail)); put(PLAZA, shapely.unary_union([U(plaza), cv.get(PLAZA, Polygon())]).difference(sand))
     put(WALK, com.difference(sand)); put(GRASS, res.difference(sand).difference(shapely.unary_union([cv.get(PARKING, Polygon())])))
+    # The strip between a sidewalk and its curb is a planted parkway on residential streets.
+    edge = shapely.unary_union([R, out.get(WALK, Polygon())]); put(GRASS, edge.buffer(3, quad_segs=2).buffer(-3.05, quad_segs=2).difference(edge).intersection(U(resroad).buffer(9)).difference(shapely.unary_union([sand, cv.get(PARKING, Polygon()), under.buffer(.3)])))
     for k in (POOL, PLAY, PITCH, PARKING, GRASS, SCRUB, SAND): put(k, cv.get(k, Polygon()))
     homes = [B[i] for i in BT.query(big) if B[i]["sty"] in (0, 8) or B[i]["sty"] == 1 and B[i]["g"].area < 500]
     put(YARD, U([b["g"].buffer(9, quad_segs=2) for b in homes])); put(LOT, big)

@@ -46,7 +46,7 @@ vec3 concrete(vec2 p,vec2 q,float near,float size,vec3 base){
   vec2 e=abs(fract(q/size-.5)-.5)*size; c*=1.-.09*(1.-smoothstep(0.,.12,min(e.x,e.y)))*near;
   float gum=smoothstep(.985,.995,vn(p*3.1+s*9.))*near; c*=1.-.4*gum; float st=smoothstep(.62,.8,tx(p*.043+.6).g); c*=1.-.16*st;
   if(s>.93){ vec2 w=q+.35*(tx(p*.05).rg-.5); c*=1.-.5*line(fract(w.x/size)-.35-.3*fract(w.y/size)+.1*sin(w.y*7.),.004)*near; }
-  gBump=f.b*.0016*near-j*.006*near; return c; }
+  gBump=f.b*.0016*near; return c; }
 vec3 grass(vec2 p,float near,vec3 a_,vec3 b_){ vec4 f=tx(p*.63), g=tx(p.yx*.22), l=tx(p*.015); vec3 c=mix(a_,b_,clamp(l.g*.9+(g.g-.5)*.5,0.,1.)); c=mix(c,vec3(.21,.185,.085),smoothstep(.62,.85,tx(p*.031+.2).g)*.45); gBump=f.a*.018*near; return c*(1.+(f.a-.5)*(.4+.7*near)+(g.a-.5)*.4); }
 vec3 paint(vec3 c,float wear,float near){ vec4 f=tx(vW.xz*.86), l=tx(vW.xz*.09); gAlpha=clamp(1.05-wear*(smoothstep(.42,.75,l.g)*.55+smoothstep(.55,.72,f.r)*.5*near),.15,1.); gBump=f.r*.002*near; return c*(.92+.16*l.g); }
 float letters(vec2 k){ int r=int(floor((1.-k.x)*7.)), c=22-int(floor(k.y*23.)); if(r<0||r>6||c<0||c>22) return 0.; int B[7]; B[0]=0x39F39E; B[1]=0x444451; B[2]=0x404451; B[3]=0x38445E; B[4]=0x044450; B[5]=0x444450; B[6]=0x384390; return float((B[r]>>c)&1); }
@@ -61,7 +61,7 @@ vec3 groundColor(float c, vec2 p, float dist){
   if(c==4.) return vec3(.60,.495,.35)*(.86+.2*big+.12*(mid-.5)+.05*sin(p.x*2.1+mid*9.)*near+.22*(fine-.5));
   if(c==5.) return concrete(p,q,near,3.6,vec3(.30,.292,.275));
   if(c==6.) return asphalt(p,q,near,.6);
-  if(c==7.) { vec2 b=q/vec2(.2,.1); b.x+=.5*mod(floor(b.y),2.); float t=h21(floor(b)), P=step(.5,fract((floor(q.x/3.6)+floor(q.y/3.6))*.5)); vec3 k=mix(vec3(.40,.30,.235),vec3(.39,.36,.32),P)*(.86+.24*mix(.5,t,near)+.2*(big-.5)+.12*(fine-.5)); float j=max(joint(b.x,.018),joint(b.y,.035)); gBump=-j*.003*near; return k*(1.-.35*j*near)*(1.-.22*max(joint(q.x/3.6,.008),joint(q.y/3.6,.008))); }
+  if(c==7.) { vec2 b=q/vec2(.2,.1); b.x+=.5*mod(floor(b.y),2.); float t=h21(floor(b)), P=step(.5,fract((floor(q.x/3.6)+floor(q.y/3.6))*.5)); vec3 k=mix(vec3(.40,.30,.235),vec3(.39,.36,.32),P)*(.86+.24*mix(.5,t,near)+.2*(big-.5)+.12*(fine-.5)); float j=max(joint(b.x,.018),joint(b.y,.035)); return k*(1.-.35*j*near)*(1.-.22*max(joint(q.x/3.6,.008),joint(q.y/3.6,.008))); }
   if(c==8.) return grass(p,near,vec3(.075,.145,.035),vec3(.13,.19,.055));
   if(c==9.) return grass(p,near,vec3(.19,.16,.085),vec3(.12,.135,.05));
   if(c==10.) return vec3(.05,.27,.34)*(.9+.2*vn(p*2.));

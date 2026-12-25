@@ -20,11 +20,11 @@ export const ROOFING = { TILE: 0, DARK: 1, BROWN: 2, GREY: 3, METAL: 4, WHITE: 5
 export const LOOK = { SPANISH: 0, CRAFTSMAN: 1, RANCH: 2, MODERN: 3, COTTAGE: 4, DINGBAT: 5, WALKUP: 6, BRICK: 7, DECO: 8, GLASS: 9, PLAIN: 10 } as const;
 
 export type P2 = [number, number];
-export interface Roofed { quad: P2[]; r0: P2; r1: P2; y: number; rise: number }
+export interface Roofed { quad: P2[]; r0: P2; r1: P2; y: number; rise: number; over?: number }
 export interface Part { rings: P2[][]; y0: number; y1: number; rise: number; upper: boolean; roof?: Roofed; inset?: P2[]; box: [number, number, number, number]; area: number }
 export interface Panel { t0: number; t1: number; v0: number; v1: number; o: number; kind: number; nb: number; bw: number; fh: number; fin: number }
 export interface Wall { ax: number; az: number; bx: number; bz: number; tx: number; tz: number; nx: number; nz: number; L: number; y0: number; y1: number; flat: boolean; ground: boolean; bulk: boolean; front: number; free: number; panels: Panel[] }
-export interface Bld { sty: number; seed: number; look: number; fin: number; roofing: number; fl: number; base: number; parts: Part[]; walls: Wall[]; strips: number[][]; pitched: boolean; area: number; top: number }
+export interface Bld { sty: number; seed: number; look: number; fin: number; roofing: number; fl: number; base: number; parts: Part[]; walls: Wall[]; strips: number[][]; lifted: number; pitched: boolean; area: number; top: number }
 export interface Layout { blds: Bld[]; r: TileRaw }
 
 export const ih = (a: number, b: number, c: number) => (a * 73 + b * 151 + c * 199 + (a * b + c) * 31 + 17) % 251;      // exact in 32-bit integers, mirrored in GLSL
@@ -44,7 +44,7 @@ function parse(r: TileRaw): Bld[] {
   let cur = -1, B!: Bld;
   for (let p = 0; p < bpart.length; p += 9) {
     const fl = bpart[p + 7]; if (fl & (PART.HERO | PART.REMOVED)) continue;
-    if (bpart[p + 8] !== cur || !(fl & PART.UPPER)) { cur = bpart[p + 8]; B = { sty: bpart[p + 5], seed: bpart[p + 6], look: 0, fin: 0, roofing: 0, fl, base: bpart[p + 2] / 100 + (fl & PART.ON_PIER ? 0 : .6), parts: [], walls: [], strips: [], pitched: false, area: 0, top: 0 }; by.push(B); }
+    if (bpart[p + 8] !== cur || !(fl & PART.UPPER)) { cur = bpart[p + 8]; B = { sty: bpart[p + 5], seed: bpart[p + 6], look: 0, fin: 0, roofing: 0, fl, base: bpart[p + 2] / 100 + (fl & PART.ON_PIER ? 0 : .6), parts: [], walls: [], strips: [], lifted: 0, pitched: false, area: 0, top: 0 }; by.push(B); }
     const rn = bpart[p + 1], rings: P2[][] = [], ridge = fl & PART.RIDGE; for (let i = 0; i < rn - (ridge ? 1 : 0); i++) rings.push(ringOf(bpart[p] + i));
     const box: Part['box'] = [1e9, 1e9, -1e9, -1e9]; let area = 0; rings[0].forEach(([x, z], i, g) => { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); const n = g[(i + 1) % g.length]; area += (x * n[1] - n[0] * z) / 2; });
     const P: Part = { rings, y0: bpart[p + 2] / 100, y1: bpart[p + 3] / 100, rise: bpart[p + 4] / 100, upper: !!(fl & PART.UPPER), box, area: Math.abs(area) };
@@ -59,6 +59,22 @@ function parse(r: TileRaw): Bld[] {
     B.parts.push(P); if (!P.upper) B.area = P.area; B.top = Math.max(B.top, P.y1 + P.rise);
   }
   return by;
+}
+
+export const HEADROOM = 2.32, FASCIA = .1;
+/**
+ * Roof rectangles bridge small notches in the footprint. Where such a roof hangs lower than head height outside the walls, the
+ * overhang is pulled in; if the rectangle itself juts out, the eave is lifted (at most 0.6 m, ridge kept) or, failing that, the
+ * part is dropped and the flat eave-level roof below it shows. The player collides with footprints only, so nothing may hang there.
+ */
+function settle(b: Bld, r: TileRaw) {
+  const g = b.parts[0].rings; b.parts = b.parts.filter(p => {
+    if (!p.roof) return true; const q = p.roof.quad, dist = (x: number, z: number) => { if (inside(g[0], x, z)) return 0; let m = 9; for (let a = 0; a < g[0].length; a++) { const [ax, az] = g[0][a], [bx, bz] = g[0][(a + 1) % g[0].length], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); m = Math.min(m, Math.hypot(x - ax - ex * t, z - az - ez * t)); } return m; };
+    let out = 0, gm = -1e9, all = -1e9; for (let i = 0; i < 4; i++) for (let k = 0; k < 8; k++) { const n = q[(i + 1) % 4], x = q[i][0] + (n[0] - q[i][0]) * k / 8, z = q[i][1] + (n[1] - q[i][1]) * k / 8, m = dist(x, z), h = heightAt(r.height, x, z); out = Math.max(out, m); all = Math.max(all, h); if (m > .12) gm = Math.max(gm, h); }
+    const under = HEADROOM + FASCIA + .03, y = p.roof.y; if (y - .34 >= all + under) return true;            // clear with the full overhang
+    p.roof.over = Math.max(.02, .23 - out); if (out <= .2) return true;                                      // close to the wall line: only the overhang shrinks
+    p.roof.over = .04; const lift = gm + under + .05 - y; if (lift <= 0) return true; if (lift > .6) return false; p.roof.y = p.y1 = y + lift; p.roof.rise = p.rise = Math.max(.25, p.rise - lift); b.lifted++; return true;
+  });
 }
 
 function looks(b: Bld) {
@@ -89,7 +105,7 @@ function walls(b: Bld) {
   for (const g of base.rings) for (let i = 0; i < g.length; i++) {
     const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], l = Math.hypot(bx - ax, bz - az); if (l < .02) continue; const ix = (bz - az) / l * E, iz = -(bx - ax) / l * E, ts: number[] = [];
     for (const p of up) cuts(p.rings[0], ax + ix, az + iz, bx + ix, bz + iz, ts);
-    for (const [t0, t1, k] of runs(l, ts, t => { const x = ax + (bx - ax) * t + ix, z = az + (bz - az) * t + iz; let y = base.y1, f = base.inset ? 0 : 1; for (const p of up) if (p.y1 > y + .02 && insidePart(p, x, z)) { y = p.y1; f = p.rise ? 2 : 1; if (p.roof) y -= Math.min(.4, 1.2 * outside(p.rings[0], x - ix, z - iz)); } return `${y.toFixed(2)}|${f}`; })) { const [y, f] = k.split('|').map(Number); add(ax, az, bx, bz, t0, t1, base.y0, y, f === 1, true, false); if (up.length && y > base.y1 + .04) b.strips.push([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y, ix * 1.7, iz * 1.7]); }
+    for (const [t0, t1, k] of runs(l, ts, t => { const x = ax + (bx - ax) * t + ix, z = az + (bz - az) * t + iz; let y = base.y1, f = base.inset ? 0 : 1; for (const p of up) if (p.y1 > y + .02 && insidePart(p, x, z)) { y = p.y1; f = p.rise ? 2 : 1; if (p.roof) { const d = outside(p.rings[0], x - ix, z - iz); if (d > .02) y -= Math.min(.48, .1 + 1.2 * d); } } return `${y.toFixed(2)}|${f}`; })) { const [y, f] = k.split('|').map(Number); add(ax, az, bx, bz, t0, t1, base.y0, y, f === 1, true, false); if (up.length && y > base.y1 + .04) b.strips.push([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y, ix * 1.7, iz * 1.7]); }
   }
   for (const p of up) for (const g of p.rings) for (let i = 0; i < g.length; i++) {
     const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], l = Math.hypot(bx - ax, bz - az); if (l < .02) continue; const ox = -(bz - az) / l * E, oz = (bx - ax) / l * E, ts: number[] = [];
@@ -143,7 +159,7 @@ export function layout(r: TileRaw): Layout {
   blds.forEach((b, k) => { const g = b.parts[0].rings, bx = b.parts[0].box; for (let z = Math.max(0, Math.floor(bx[1])); z < Math.min(TILE, bx[3]); z++) { const xs: number[] = []; for (const q of g) for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > z + .5 !== q[j][1] > z + .5) xs.push((q[j][0] - q[i][0]) * (z + .5 - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]); xs.sort((p, q) => p - q); for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.ceil(xs[i] - .5)); x < Math.min(TILE, xs[i + 1] - .5); x++) own[z * TILE + x] = k; } });
   for (let t = 0; t < r.gidx.length; t += 3) { const c = r.gcls[r.gidx[t]], k = c === CLS.ROAD ? 4 : c === CLS.PLAZA ? 2 : c === CLS.ALLEY ? 1 : 0; if (!k) continue; let x = 0, z = 0; for (let i = 0; i < 3; i++) { x += r.gpos[r.gidx[t + i] * 2]; z += r.gpos[r.gidx[t + i] * 2 + 1]; } road[Math.min(n - 1, z / 3 / Q / 4 | 0) * n + Math.min(n - 1, x / 3 / Q / 4 | 0)] |= k; }
   blds.forEach((b, k) => {
-    looks(b); if (b.fl & PART.OPEN) return; walls(b); const shop = b.sty === STY.RETAIL || b.sty === STY.PIER || b.sty === STY.OFFICE, want = b.sty === STY.SHED ? 5 : shop ? 6 : 4;
+    looks(b); if (b.fl & PART.OPEN) return; settle(b, r); walls(b); const shop = b.sty === STY.RETAIL || b.sty === STY.PIER || b.sty === STY.OFFICE, want = b.sty === STY.SHED ? 5 : shop ? 6 : 4;
     for (const w of b.walls) {
       let y = 0, c = 0; const m = Math.max(1, Math.min(8, Math.round(w.L / 3))); for (let i = 0; i < m; i++) { const t = (i + .5) / m * w.L, x = Math.floor(w.ax + w.tx * t + w.nx * .8), z = Math.floor(w.az + w.tz * t + w.nz * .8); if (x < 0 || z < 0 || x >= TILE || z >= TILE) continue; const o = own[z * TILE + x]; if (o >= 0 && o !== k) { c++; y = y ? Math.min(y, blds[o].parts[0].y1) : blds[o].parts[0].y1; } } if (c > m * .6) w.free = y;
       if (!w.ground || w.L < 1.8 || c > m * .6) continue;
