@@ -32,14 +32,14 @@ float joint(float x,float w){ return line(abs(fract(x-.5)-.5),w); }
 float box2(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return max(d.x,d.y); }
 float tri(vec2 p,vec2 tip,float h,float w){ vec2 q=p-tip; return max(q.y,abs(q.x)*h-(-q.y)*w)/h+step(h,-q.y); }
 // Broken, wandering tar-sealed cracks: zero contours of smooth noise, only in some areas.
-float cracks(vec2 p){ float r=smoothstep(.52,.6,tx(p*.0043).g); vec2 q=p+3.*(tx(p*.013).rg-.5); float n=tx(q*.017).g-.5, n2=tx(q.yx*.024+.37).g-.5; float a=fwidth(n)+1e-5, b=fwidth(n2)+1e-5; return r*max((1.-smoothstep(.006,.006+a*1.5,abs(n)))*clamp(.02/a,0.,1.),(1.-smoothstep(.005,.005+b*1.5,abs(n2)))*clamp(.016/b,0.,1.)*.8); }
+float cracks(vec2 p){ float r=smoothstep(.6,.72,tx(p*.0043).g); vec2 q=p+3.*(tx(p*.013).rg-.5); float n=tx(q*.017).g-.5, n2=tx(q.yx*.024+.37).g-.5; float a=fwidth(n)+1e-5, b=fwidth(n2)+1e-5; return r*max((1.-smoothstep(.0025,.0025+a*1.5,abs(n)))*clamp(.011/a,0.,1.),(1.-smoothstep(.002,.002+b*1.5,abs(n2)))*clamp(.009/b,0.,1.)*.7); }
 vec3 asphalt(vec2 p,vec2 q,float near,float age){
   vec4 f=tx(p*.86), g=tx(p*.171+.3), l=tx(p*.0091), k=tx(q*.031);
   float ag=(f.r-.5)*near+(g.r-.5)*.5; vec3 c=mix(vec3(.108,.110,.114),vec3(.176,.172,.166),clamp(age+(l.g-.5)*.9,0.,1.));
   c*=1.+ag*.62+(k.g-.5)*.22; gBump=f.r*.0045*near;
   vec2 cell=floor(q/vec2(9.,5.)); float id=h21(cell); vec2 u=fract(q/vec2(9.,5.))*vec2(9.,5.); vec2 sz=vec2(1.2+2.6*h21(cell+7.),.8+1.2*h21(cell+3.)); float pd=box2(u,vec2(4.5,2.5),sz);
   if(id>.86){ float in_=1.-smoothstep(0.,.03,pd); c=mix(c,vec3(.082,.084,.088)*(1.+ag*.5),in_*.75); c*=1.-.35*line(pd,.03); }
-  float cr=cracks(p); c=mix(c,vec3(.042,.042,.045),cr*.85); gBump+=cr*.004*near; return c; }
+  float cr=cracks(p); c=mix(c,vec3(.055,.055,.058),cr*.75); gBump+=cr*.004*near; return c; }
 vec3 concrete(vec2 p,vec2 q,float near,float size,vec3 base){
   vec4 f=tx(p*.7), l=tx(p*.019); vec2 id=floor(q/size); float s=h21(id); vec3 c=base*(1.+(s-.5)*.17+(l.g-.5)*.3+(f.b-.5)*(.1+.25*near));
   c=mix(c,c*vec3(1.05,1.,.93),h21(id+9.)); float j=max(joint(q.x/size,.006/size*1.5),joint(q.y/size,.006/size*1.5)); c*=1.-.42*j;

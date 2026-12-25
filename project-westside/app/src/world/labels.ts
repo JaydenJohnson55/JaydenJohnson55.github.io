@@ -6,6 +6,7 @@ import { PART, TILE, heightAt, isLow, type TileRaw } from './format';
 import type { Nav } from './nav';
 import type { Streamer } from './streamer';
 import { LANDMARK_INFO } from '../landmarks';
+import { HERO_INFO } from '../heroes/info';
 
 export interface LabelData { groups: string[]; signs: [number, number, number, number, number, number, string, number][]; biz: [number, number, string, number, string][]; buildings: [number, number, number, string, string, number, number][]; addr: [number, number, string][] }
 export interface Found { title: string; kind: string; address: string; height: number; measured: boolean; floors: number; tenants: string[]; ring: number[][]; y0: number; y1: number }
@@ -57,7 +58,8 @@ export class Labels {
   group = new THREE.Group(); on = true; private by = new Map<string, LabelData['signs']>(); private meshes = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>>(); private corners = new Map<string, { n: number; a: string; b: string }[]>(); private tags: Tag[] = []; private pool: Pool[] = []; private t = 0; private v = new THREE.Vector3(); private outline: THREE.LineSegments; private nav: Nav | null = null;
   constructor(private world: CollisionWorld, private stream: Streamer, private data: LabelData, private host: HTMLElement) {
     for (const s of data.signs) { const k = `${Math.floor(s[0] / TILE)}_${Math.floor(s[1] / TILE)}`; let l = this.by.get(k); if (!l) this.by.set(k, l = []); l.push(s); }
-    for (const [x, z, y, n, kind, , area] of data.buildings) if (n) this.tags.push({ x, z, y: y + 2.5, t: n, sub: kind === 'building' ? '' : kind, big: true, rank: Math.sqrt(area) + 20, far: Math.min(650, 180 + Math.sqrt(area) * 6) });
+    for (const [x, z, y, n, kind, , area] of data.buildings) if (n) this.tags.push({ x, z, y: y + 2.5, t: n, sub: kind === 'building' ? '' : kind, big: true, rank: /parking|kiosk|retail|industrial|apartments|residential/.test(kind) ? 14 : Math.sqrt(area) * .6 + 20, far: Math.min(650, 180 + Math.sqrt(area) * 6) });
+    for (const h of HERO_INFO) { const k = this.tags.findIndex(t => Math.hypot(t.x - h.x, t.z - h.z) < 45 && (t.t.includes(h.name) || h.name.includes(t.t))); const old = k < 0 ? null : this.tags.splice(k, 1)[0]; this.tags.push({ x: h.x, z: h.z, y: old?.y ?? NaN, t: h.name, sub: old?.sub ?? '', big: true, rank: /Parking/.test(h.name) ? 16 : 95, far: 600 }); }
     for (const l of LANDMARK_INFO) if (!/unmapped|furniture|rail|booths|overlook|crown|tower$/.test(l.name) && !this.tags.some(t => Math.hypot(t.x - l.x, t.z - l.z) < 40 && t.t.split(' ')[0] === l.name.split(' ')[0])) this.tags.push({ x: l.x, z: l.z, y: NaN, t: l.name, sub: 'landmark', big: true, rank: 90, far: 500 });
     for (const s of data.signs) this.tags.push({ x: s[0] + s[3] * .3, z: s[1] + s[4] * .3, y: s[2] + .75, t: s[6], sub: '', big: false, rank: 10, far: 48, nx: s[3], nz: s[4] });
     for (let i = 0; i < 14; i++) { const el = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); el.append(b, s); el.hidden = true; host.append(el); this.pool.push({ el, tag: null }); }
@@ -87,12 +89,12 @@ export class Labels {
   update(cam: THREE.PerspectiveCamera, w: number, h: number, now: number, night: number, show: boolean) {
     for (const [id, m] of this.meshes) { const l = this.stream.live.get(id); if (!l) { this.drop(id, m); continue; } m.visible = Math.hypot((l.tx + .5) * TILE - cam.position.x, (l.tz + .5) * TILE - cam.position.z) < this.stream.detailRadius + 180; m.material.emissiveIntensity = night * .75; }
     if (!this.on || !show) { for (const p of this.pool) { p.el.hidden = true; p.tag = null; } return; }
-    const pr = (t: Tag) => { const v = this.v.set(t.x, t.y, t.z).project(cam); return v.z > 1 ? null : [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; };
+    const pr = (t: Tag) => { const c = cam.position, y = t.big ? Math.min(t.y, c.y + Math.max(5, Math.hypot(t.x - c.x, t.z - c.z) * .32)) : t.y, v = this.v.set(t.x, y, t.z).project(cam); return v.z > 1 ? null : [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; };
     if (now - this.t > 220) {
       this.t = now; const c = cam.position, pick: { t: Tag; x: number; y: number; w: number }[] = [], cand: [number, Tag][] = [];
-      for (const t of this.tags) { const d = Math.hypot(t.x - c.x, t.z - c.z); if (d > t.far || t.big && d < 9 || !this.world.has(t.x, t.z)) continue; if (Number.isNaN(t.y)) t.y = (this.world.surface(t.x, t.z, 1e3, 0)?.y ?? 0) + 9; if (!t.big && d < 20 && ((c.x - t.x) * (t.nx ?? 0) + (c.z - t.z) * (t.nz ?? 0)) > d * .6) continue; cand.push([(t.big ? d / (t.rank * 3) : .2 + d / 60) - (this.pool.some(p => p.tag === t) ? .15 : 0), t]); }
+      for (const t of this.tags) { const d = Math.hypot(t.x - c.x, t.z - c.z); if (d > t.far || t.big && d < 9 || !this.world.has(t.x, t.z)) continue; if (Number.isNaN(t.y)) { const r = this.stream.live.get(`${Math.floor(t.x / TILE)}_${Math.floor(t.z / TILE)}`)?.raw, b = r ? [...this.near(r)].map(q => [q, buildingAt(q, t.x, t.z)] as const).find(q => q[1] >= 0) : undefined; t.y = b ? this.span(b[0], b[1])[1] + 2.5 : (this.world.surface(t.x, t.z, 1e3, 0)?.y ?? 0) + 9; } if (!t.big && d < 20 && ((c.x - t.x) * (t.nx ?? 0) + (c.z - t.z) * (t.nz ?? 0)) > d * .6) continue; cand.push([(t.big ? d / (t.rank * 3) : .2 + d / 60) - (this.pool.some(p => p.tag === t) ? .15 : 0), t]); }
       cand.sort((a, b) => a[0] - b[0]); let big = 0, small = 0;
-      for (const [, t] of cand) { if (t.big ? big >= 7 : small >= 6) continue; const p = pr(t); if (!p || p[0] < 40 || p[0] > w - 40 || p[1] < 96 || p[1] > h - 60) continue; const tw = t.t.length * (t.big ? 8.4 : 7) + 24; if (pick.some(q => Math.abs(q.x - p[0]) < (q.w + tw) / 2 + 4 && Math.abs(q.y - p[1]) < 40) || !this.clear(c, t, t.y)) continue; pick.push({ t, x: p[0], y: p[1], w: tw }); t.big ? big++ : small++; if (big >= 7 && small >= 6) break; }
+      for (const [, t] of cand) { if (t.big ? big >= 7 : small >= 6) continue; const p = pr(t); if (!p || p[0] < 40 || p[0] > w - 40 || p[1] < (t.big ? 132 : 100) || p[1] > h - 60) continue; const tw = t.t.length * (t.big ? 8.4 : 7) + 24; if (pick.some(q => Math.abs(q.x - p[0]) < (q.w + tw) / 2 + 4 && Math.abs(q.y - p[1]) < 40) || !this.clear(c, t, t.y)) continue; pick.push({ t, x: p[0], y: p[1], w: tw }); t.big ? big++ : small++; if (big >= 7 && small >= 6) break; }
       for (const p of this.pool) if (p.tag && !pick.some(q => q.t === p.tag)) { p.tag = null; p.el.hidden = true; }
       for (const q of pick) if (!this.pool.some(p => p.tag === q.t)) { const p = this.pool.find(p => !p.tag); if (!p) break; p.tag = q.t; p.el.hidden = false; p.el.className = q.t.big ? 'big' : ''; p.el.children[0].textContent = q.t.t; p.el.children[1].textContent = q.t.sub; }
     }
@@ -108,8 +110,8 @@ export class Labels {
     if (!raw) { this.outline.visible = false; return null; }
     const P = raw.bpart, X = raw.tx * TILE, Z = raw.tz * TILE; let sty = 0, fl = 0, ring: number[][] = []; for (let p = 0; p < P.length; p += 9) if (P[p + 8] === id && !(P[p + 7] & PART.UPPER)) { sty = P[p + 5]; fl = P[p + 7]; const s = raw.bring[P[p] * 2], n = raw.bring[P[p] * 2 + 1]; ring = Array.from({ length: n }, (_, i) => [X + raw!.bpts[(s + i) * 2] / 50, Z + raw!.bpts[(s + i) * 2 + 1] / 50]); break; }
     const [y0, y1] = this.span(raw, id), inside = (x: number, z: number) => Math.abs(x - ring[0][0]) < 400 && Math.abs(z - ring[0][1]) < 400 && buildingAt(raw!, x, z) === id;
-    const b = this.data.buildings.find(b => inside(b[0], b[1])), tn = this.data.biz.filter(b => inside(b[0], b[1])).map(b => b[2]), ad = this.data.addr.find(a => inside(a[0], a[1])), lm = LANDMARK_INFO.find(l => inside(l.x, l.z));
-    const kind = b && b[4] !== 'building' ? b[4][0].toUpperCase() + b[4].slice(1) : KIND[sty] ?? 'Building', name = b?.[3] || lm?.name || (tn.length === 1 ? tn[0] : '');
+    const b = this.data.buildings.find(b => inside(b[0], b[1])), tn = this.data.biz.filter(b => inside(b[0], b[1])).map(b => b[2]), ad = this.data.addr.find(a => inside(a[0], a[1])), hero = HERO_INFO.find(l => inside(l.x, l.z)), lm = hero ?? LANDMARK_INFO.find(l => inside(l.x, l.z));
+    const kind = b && b[4] !== 'building' ? b[4][0].toUpperCase() + b[4].slice(1) : KIND[sty] ?? 'Building', name = hero?.name || b?.[3] || lm?.name || (tn.length === 1 ? tn[0] : '');
     const v: number[] = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; for (const y of [y0 + .3, y1 + .15]) v.push(p[0], y, p[1], q[0], y, q[1]); v.push(p[0], y0 + .3, p[1], p[0], y1 + .15, p[1]); }); this.outline.geometry.dispose(); this.outline.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); this.outline.visible = true;
     return { title: name || ad?.[2] || kind, kind, address: ad && name ? ad[2] : '', height: y1 - y0, measured: !(fl & PART.ESTIMATED), floors: b?.[5] ?? 0, tenants: tn.filter(t => t !== name), ring, y0, y1 };
   }
