@@ -80,7 +80,7 @@ def segments(low, lat, st):
                     park = 0 if c in ("motorway", "trunk") or r["subclass"] == "link" else 2.3 * (1 if one else 2)
                     w = lanes * lw + park + (3 if c == "motorway" else 0) + 1.7 * ((L == "lane") + (R == "lane")); wsrc = "lanes-derived"
                     if c == "residential": w = max(w, 9.6 if not one else 7)
-                elif one or r["subclass"] == "link": w = min(w, 8) if c != "motorway" else w
+                elif one or r["subclass"] == "link": w = min(w, 8) if c != "motorway" or r["subclass"] == "link" else w
         # Mapped sidewalks bound the curb line: keep the curb at least 1 m inside the nearest parallel sidewalk centreline.
         if c in CARS - {"motorway", "trunk"} and r["g"].length > 25 and r["subclass"] in (None, "link"):
             pts = [r["g"].interpolate(f, True) for f in np.linspace(.2, .8, 7)]; ds = []
@@ -93,7 +93,7 @@ def segments(low, lat, st):
         out.append(dict(id=r["id"], way=way, cls=c, sub=r["subclass"] or "", name=name(r) or "", g=shapely.force_2d(r["g"]), w=round(w, 2), wsrc=wsrc, one=one, rev=t.get("oneway") == "-1",
                         lanes=int(lanes) if lanes else 0, bl=L, br=R, bridge=flag_ranges(r, "is_bridge"), tunnel=flag_ranges(r, "is_tunnel") + flag_ranges(r, "is_covered") * (c == "service"),
                         conn=[(k["connector_id"], k["at"]) for k in r["connectors"] or []], tags={k: v for k, v in t.items() if k in ("bicycle", "foot", "access", "surface", "oneway:bicycle", "crossing", "sidewalk")},
-                        acc=[a["access_type"] + ":" + ",".join((a["when"] or {}).get("mode") or []) + ":" + ((a["when"] or {}).get("heading") or "") for a in r["access_restrictions"] or []]))
+                        acc=[a["access_type"] + ":" + ",".join((a["when"] or {}).get("mode") or []) + ":" + ((a["when"] or {}).get("heading") or "") for a in r["access_restrictions"] or [] if not (a["when"] or {}).get("vehicle") and not a.get("between")]))
     print(len(out), "segments;", meas, "had sidewalks to bound the curb; tagged", sum(bool(o["tags"]) or o["lanes"] > 0 for o in out), flush=True)
     return out
 
@@ -136,16 +136,31 @@ def repair_ground(segs, low, d):
                 lab, _ = ndi.label(m, np.ones((3, 3))); yy, xx = np.mgrid[0:90, 0:90]; hit = set(lab[(xx - 45) ** 2 + (yy - 45) ** 2 < 36].ravel()) - {0}
                 if not hit: continue
                 m = np.isin(lab, list(hit)); sm = ndi.median_filter(np.where(L < 900, L, D), 5); D[m] = sm[m]; n += int(m.sum()); done[j:j + 90, i:i + 90] |= m
-    k = 0
+    k = 0; road = [s for s in segs if s["cls"] in CARS]; rt = shapely.STRtree([s["g"] for s in road])
     for s in segs:
         if s["cls"] not in CARS or s["bridge"] or s["tunnel"] or s["g"].length < 6: continue
         g = s["g"]; t = np.arange(0, g.length, .5); P = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); T = np.gradient(P, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-6)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]; hw = s["w"] / 2
         e = np.abs(sample(d, P[:, 0] + hw * N[:, 0], P[:, 1] + hw * N[:, 1]) - sample(d, P[:, 0] - hw * N[:, 0], P[:, 1] - hw * N[:, 1])) / s["w"]
         steep = ndi.maximum_filter1d(e, 21) > .16
         if not steep.any(): continue
-        c = ndi.uniform_filter1d(ndi.median_filter(sample(d, P[:, 0], P[:, 1]), 9, mode="nearest"), 15, mode="nearest"); k += int(steep.sum()) // 2
+        e5 = np.stack([sample(d, P[:, 0] + o * N[:, 0], P[:, 1] + o * N[:, 1]) for o in np.linspace(-hw * .6, hw * .6, 7)])          # the lane band's median height ignores a wall or bank the mapped line happens to clip
+        c = ndi.uniform_filter1d(ndi.median_filter(np.median(e5, 0), 41, mode="nearest"), 21, mode="nearest"); k += int(steep.sum()) // 2
         for o in np.arange(-hw - 3.5, hw + 3.6, .5):
-            w = min(1, max(0, (hw + 3.5 - abs(o)) / 1.5)); X = P[steep, 0] + o * N[steep, 0]; Y = P[steep, 1] + o * N[steep, 1]; i = np.clip((X - X0).astype(int), 0, W - 1); j = np.clip((Y1 - Y).astype(int), 0, H - 1); d[j, i] = d[j, i] * (1 - w) + c[steep] * w
+            w = min(1, max(0, (hw + 3.5 - abs(o)) / 1.5)); X = P[steep, 0] + o * N[steep, 0]; Y = P[steep, 1] + o * N[steep, 1]; pt = shapely.points(X, Y); q = np.full(len(X), 1e9); a, b_ = rt.query_nearest(pt, all_matches=False); q[a] = shapely.distance(pt[a], np.array(rt.geometries)[b_])
+            own = q > shapely.distance(pt, g) - .3          # a neighbouring roadway on its own level keeps its own ground
+            i = np.clip((X[own] - X0).astype(int), 0, W - 1); j = np.clip((Y1 - Y[own]).astype(int), 0, H - 1); d[j, i] = d[j, i] * (1 - w) + c[steep][own] * w
+    # 2b) No road has a bump taller than 0.5 m that is shorter than 15 m. A running median removes those and leaves steady grades alone.
+    q2 = 0
+    for s in segs:
+        if s["cls"] not in CARS or s["tunnel"] or s["g"].length < 16: continue
+        g = s["g"]; t = np.arange(0, g.length, .5); P = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); c = sample(d, P[:, 0], P[:, 1]); m = ndi.median_filter(c, min(61, len(c) // 2 * 2 - 1), mode="nearest"); f = t / g.length
+        bad = np.abs(c - m) > .5
+        for a, b in s["bridge"]: bad &= ~((f > a - 2 / g.length) & (f < b + 2 / g.length))
+        if not bad.any(): continue
+        bad = ndi.binary_dilation(bad, iterations=8); m = ndi.uniform_filter1d(m, 15, mode="nearest"); T = np.gradient(P, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-6)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]; hw = s["w"] / 2; q2 += int(bad.sum()) // 2
+        for o in np.arange(-hw - 3, hw + 3.1, .5):
+            w = min(1, (hw + 3 - abs(o)) / 1.5 + .2); i = np.clip((P[bad, 0] + o * N[bad, 0] - X0).astype(int), 0, W - 1); j = np.clip((Y1 - P[bad, 1] - o * N[bad, 1]).astype(int), 0, H - 1); d[j, i] = d[j, i] * (1 - w) + m[bad] * w
+    print(q2, "m of road bumps removed")
     # 3) Lidar cannot see a road under a bridge and the DEM bulges there. Carry the road's own grade straight through.
     over = shapely.STRtree([substring(s["g"], a, b, True).buffer(s["w"] / 2 + 1.5, cap_style="flat") for s in br for a, b in s["bridge"] if (b - a) * s["g"].length > 4]); q3 = 0
     for s in segs:
@@ -173,6 +188,20 @@ def elevated_rail(segs, low, d):
         t = np.arange(0, s["g"].length, 3); P = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], t)); z = sample(low, P[:, 0], P[:, 1]); up = ndi.median_filter((np.where(z > 900, 0, z - sample(d, P[:, 0], P[:, 1])) > 1.0).astype(np.uint8), 9, mode="nearest"); lab, n = ndi.label(up)
         r = [(float(t[lab == k][0] / s["g"].length), float(min(1, (t[lab == k][-1] + 3) / s["g"].length))) for k in range(1, n + 1) if (lab == k).sum() > 4]
         if r: s["bridge"] = r
+
+def extend_bridges(segs, low, d):
+    """OSM bridge tags often stop at the abutment line while the cut below reaches further: follow the lidar deck until the ground meets it."""
+    n = 0
+    for s in segs:
+        if s["cls"] not in CARS or not s["bridge"]: continue
+        L = s["g"].length; t = np.arange(0, L + .5, 1.0); P = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], t)); z = sample(low, P[:, 0], P[:, 1]); up = ndi.median_filter((np.where(z > 900, 0, z - sample(d, P[:, 0], P[:, 1])) > .5).astype(np.uint8), 5, mode="nearest"); out = []
+        for a, b in s["bridge"]:
+            i, j = int(a * L), min(len(t) - 1, int(np.ceil(b * L))); i0, j0 = i, j
+            while i > 0 and up[i - 1] and i0 - i < 60: i -= 1
+            while j < len(t) - 1 and up[j + 1] and j - j0 < 60: j += 1
+            n += i0 - i + j - j0; out.append((min(a, max(0, (i - 2) / L)) if i < i0 else a, max(b, min(1, (j + 2) / L)) if j > j0 else b))
+        s["bridge"] = out
+    print("bridge decks extended by", n, "m", flush=True)
 
 def decks(segs, low, lat, d1):
     """Bridges, elevated rail and stairs: ribbon with height measured from lidar minima along the way."""
@@ -243,7 +272,7 @@ if __name__ == "__main__":
     t0 = time.time(); st = study(); d = dem()
     z = np.load(WORK / "lidar.npz"); top, low, mult, cnt = z["top"], z["low"], z["mult"], z["cnt"]; low = np.where(low > 900, -999, low)
     dd = np.where(d < -50, 0, d)
-    segs = segments(low, None, st); L9 = np.where(low < -900, 9999, low); elevated_rail(segs, L9, dd); d = np.where(d < -50, d, repair_ground(segs, L9, dd)); dd = np.where(d < -50, 0, d); lat = lattice(d, st)
+    segs = segments(low, None, st); L9 = np.where(low < -900, 9999, low); elevated_rail(segs, L9, dd); extend_bridges(segs, L9, dd); d = np.where(d < -50, d, repair_ground(segs, L9, dd)); dd = np.where(d < -50, 0, d); lat = lattice(d, st)
     dk = decks(segs, np.where(low < -900, 9999, low), lat, dd)
     bl = buildings(low, dd, st, segs); tr = trees(top, low, mult, cnt, dd, bl, segs, st)
     fu = [(FUR[r["class"]], r["g"].centroid.x, r["g"].centroid.y) for r in load("infrastructure", ["class"]) if r["class"] in FUR and r["g"].geom_type in ("Point", "Polygon")]

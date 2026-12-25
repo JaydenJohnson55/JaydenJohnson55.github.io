@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Project Westside: ride the real Santa Monica</title>
-<meta name="description" content="A 1:1, open-data, browser-playable model of Santa Monica and Mar Vista. Walk or cycle real streets at real scale.">
+<meta name="description" content="A 1:1, open-data, browser-playable model of Santa Monica and Mar Vista. Walk, cycle or drive real streets at real scale.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='8' width='32' height='16' rx='3' fill='%231d4e7a'/%3E%3Cpath d='M5 19c4-6 7 3 11-1s6-4 11 0' stroke='%23fff' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -13,7 +13,7 @@
   <div id="blade" aria-live="polite"><b></b><span></span></div>
   <form id="search" role="search"><input id="q" type="search" placeholder="Find a street or place" aria-label="Find a street or place" autocomplete="off"><ul id="hits" hidden></ul></form>
   <div id="guide" hidden><div><strong></strong><span></span></div><button id="auto">Ride it for me</button><button id="endroute">End route</button></div>
-  <div id="dash"><div id="speed"><output>0</output><span>mph</span></div><div id="keys"><button data-act="mode">Walk</button><button data-act="view">First person</button><button data-act="reset">Reset</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
+  <div id="dash"><div id="speed"><output>0</output><span>mph</span></div><div id="keys"><button data-act="mode" title="Switch between walking, cycling and driving (E)">Drive car</button><button data-act="view">First person</button><button data-act="reset">Reset</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
   <div id="mini"><canvas width="400" height="400"></canvas><i id="north">N</i><button data-act="map">Open map</button></div>
   <section id="settings" hidden aria-label="Settings">
     <h2>Settings</h2>
@@ -24,7 +24,7 @@
     <label class="row"><input id="names" type="checkbox"> Show names on buildings</label>
     <label class="row"><input id="metric" type="checkbox"> Use km/h</label>
     <label class="row"><input id="stats" type="checkbox"> Show performance</label>
-    <p class="help">W A S D or arrows to move. Shift to sprint, Space to brake. E switches walking and cycling, V changes the view, M opens the map, R resets, L turns names on or off. Click a building to identify it.</p>
+    <p class="help">W A S D or arrows to move. Shift to sprint or accelerate harder, Space to brake. In the car, S brakes and then reverses. E switches between walking, cycling and driving, V changes the view, M opens the map, R resets, L turns names on or off. Click a building to identify it.</p>
   </section>
   <section id="card" hidden aria-live="polite" aria-label="Building details"><h2></h2><p class="kind"></p><p class="size"></p><ul></ul><p class="src"></p><button data-act="closecard">Close</button></section>
   <pre id="perf" hidden></pre>
@@ -33,7 +33,7 @@
 <dialog id="map" aria-label="Map">
   <header><h2>Map</h2><div role="group" aria-label="Map layer"><button data-layer="streets" aria-pressed="true">Streets</button><button data-layer="data" aria-pressed="false">Data quality</button></div><button data-act="closemap">Close</button></header>
   <canvas id="big"></canvas>
-  <footer><p id="maphelp">Click a point to plan a bike route there.</p><p id="legend" hidden></p></footer>
+  <footer><p id="maphelp">Click a point to plan a route there. Driving routes follow one-way streets and turn bans.</p><p id="legend" hidden></p></footer>
 </dialog>
 <main id="start">
   <div>

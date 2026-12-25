@@ -8,7 +8,7 @@ if E:
     for e in E:
         for k, v in e["byClass"].items():
             for i in range(3): c[k][i] = round(c[k][i] + v[i], 1)
-    out["edges"] = dict({k: s(E, k) for k in ("directed", "passed", "edges", "edgesAllDirections", "km", "kmPassed", "tinySkipped", "stoppedShortAtDeadEnd", "easedPastObstacle", "kerbKm", "simHours")}, byClass={k: dict(passed=v[0], directed=v[1], km=v[2]) for k, v in sorted(c.items())}, reasons=dict(collections.Counter(map(fam, F)).most_common()), roadUnderGround=[x for e in E for x in e['roadUnderGround']], fails=F)
+    out["edges"] = dict({k: s(E, k) for k in ("directed", "passed", "edges", "edgesAllDirections", "km", "kmPassed", "tinySkipped", "stoppedShortAtDeadEnd", "easedPastObstacle", "kerbKm", "simHours")}, byClass={k: dict(passed=v[0], directed=v[1], km=v[2]) for k, v in sorted(c.items())}, reasons=dict(collections.Counter(map(fam, F)).most_common()), roadUnderGround=[x for e in E for x in e['roadUnderGround']], kerbInLane=[x for e in E for x in e['kerbInLane']], fails=F)
 if T:
     F = [x for e in T for x in e["fails"]]; out["tours"] = dict({k: s(T, k) for k in ("directed", "covered", "tours", "respawnsAfterFailure", "km", "junctionMoves", "uTurns", "simHours")}, longestKm=max(t["longestKm"] for t in T), reasons=dict(collections.Counter(map(fam, F)).most_common()), fails=F)
     if E:
@@ -17,7 +17,7 @@ for n in ("trips", "network"):
     if os.path.exists(f"drive-{n}.json"): out[n] = json.load(open(f"drive-{n}.json"))
 json.dump(out, open("drive-summary.json", "w"))
 for k in ("edges", "tours"):
-    if k in out: print(k, {a: b for a, b in out[k].items() if a != "fails"})
+    if k in out: print(k, {a: b for a, b in out[k].items() if a not in ("fails", "kerbInLane", "roadUnderGround")})
 print({k: out[k] for k in ("bothPassesFailed", "eitherPassed") if k in out})
 if "trips" in out: print("trips", out["trips"]["passed"], "/", out["trips"]["total"])
 if "network" in out: print("network", {k: v for k, v in out["network"].items() if k in ("streets", "highways", "access", "strongParts", "turnBans", "excluded", "accessPoints", "parking", "mappedGatesAndBollards")}, {k: v for k, v in out["network"]["garagePortals"].items() if k != "fails"})

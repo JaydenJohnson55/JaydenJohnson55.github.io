@@ -108,12 +108,18 @@ def ground(bx):
         elif c in ("cycleway", "path", "track"): path.append(g.buffer(w))
         elif c == "footway": walk.append(g.buffer(.9 if s["sub"] != "crosswalk" else 1.2))
         elif c == "unknown": walk.append(g.buffer(.8))
+    for i in DT_.query(big):                                       # a "bridge" that rests on the ground (California Incline) is road surface, not a lot under a deck
+        d = F["decks"][i]
+        if d["cls"] in CARS:
+            low = np.abs(d["y"] - d["ty"]) < .45; j = np.nonzero(low[1:] & low[:-1])[0]
+            if len(j): road.append(U([LineString(d["P"][q:q + 2]).buffer(d["w"] / 2 + .2) for q in j]))
     under = U([b["g"] for b in (B[i] for i in BT.query(big)) if not b["open"]])
     R = U(road).buffer(2.5, quad_segs=3).buffer(-2.5, quad_segs=3); R = R.difference(under.buffer(.25))
     # A mapped sidewalk is better evidence than an assumed road width: where one runs along inside the drawn road, the curb moves in.
-    core = U([s["ground"].buffer(max(2.7, s["w"] / 2 - 3.2), cap_style="flat") for s in near if s["cls"] in CARS and s["sub"] not in ("alley", "driveway")])
-    keep = [l.buffer(1.15) for s in near if s["cls"] == "footway" and s["sub"] not in ("crosswalk", "cycle_crossing") for l in lines(s["ground"].intersection(R).difference(core)) if l.length > 5]
-    if keep: R = R.difference(U(keep)).buffer(-.4).buffer(.4, join_style="mitre")
+    core = U([s["ground"].buffer(max(3.2 if not s["one"] else 2.6, s["w"] / 2 - 3.2), cap_style="flat") for s in near if s["cls"] in CARS and s["sub"] not in ("alley", "driveway")])
+    keep = [l.buffer(1.15) for s in near if s["cls"] == "footway" and s["sub"] not in ("crosswalk", "cycle_crossing") for l in lines(s["ground"].intersection(R).difference(core)) if l.length > 16]
+    # Closing afterwards removes short bulges that would leave the curb jutting into a lane.
+    if keep: R = R.difference(U(keep)).buffer(2.2, quad_segs=2).buffer(-2.6, quad_segs=2).buffer(.4, quad_segs=2).intersection(R)
     AL = U(alley).difference(under.buffer(.1)).difference(R)
     com = U(comroad).buffer(3.7); res = U(resroad).buffer(1.4)
     out = {}; used = shapely.unary_union([R, AL])
