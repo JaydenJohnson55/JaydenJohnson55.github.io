@@ -3,9 +3,9 @@ import type { Controller, Input } from './controller';
 import { idle } from './controller';
 
 export class Autopilot {
-  i = 0; done = false; s = 0; private L: number[] = []; total = 0; stuckT = 0; private best = 0; off = 0;
+  i = 0; done = false; s = 0; protected L: number[] = []; total = 0; stuckT = 0; protected best = 0; off = 0;
   constructor(public pts: number[][], public cruise = 6) { let a = 0; this.L = pts.map((p, i) => (i ? (a += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0)); this.total = a; }
-  private at(s: number): number[] { const L = this.L; let k = this.i; while (k > 0 && L[k] > s) k--; while (k < L.length - 2 && L[k + 1] < s) k++; const f = Math.min(1, Math.max(0, (s - L[k]) / (L[k + 1] - L[k] || 1))); return [this.pts[k][0] + (this.pts[k + 1][0] - this.pts[k][0]) * f, this.pts[k][1] + (this.pts[k + 1][1] - this.pts[k][1]) * f]; }
+  protected at(s: number): number[] { const L = this.L; let k = this.i; while (k > 0 && L[k] > s) k--; while (k < L.length - 2 && L[k + 1] < s) k++; const f = Math.min(1, Math.max(0, (s - L[k]) / (L[k + 1] - L[k] || 1))); return [this.pts[k][0] + (this.pts[k + 1][0] - this.pts[k][0]) * f, this.pts[k][1] + (this.pts[k + 1][1] - this.pts[k][1]) * f]; }
   step(c: Controller, dt: number): Input {
     const inp = idle(); if (this.done || this.pts.length < 2) { this.done = true; inp.brake = true; return inp; }
     // Progress = projection onto the path, searched only a little ahead so loops are not skipped.

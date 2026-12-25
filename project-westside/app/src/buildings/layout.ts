@@ -75,6 +75,9 @@ function looks(b: Bld) {
   b.roofing = b.pitched ? (L === LOOK.SPANISH ? ROOFING.TILE : [ROOFING.DARK, ROOFING.BROWN, ROOFING.GREY, ROOFING.DARK, ROOFING.BROWN][h % 5]) : [ROOFING.WHITE, ROOFING.GRAVEL, ROOFING.GREY, ROOFING.WHITE][h % 4];
 }
 
+/** Distance from a point to a convex quad, 0 inside. Walls just beyond a roof rectangle stop below its sloping overhang. */
+function outside(g: P2[], x: number, z: number) { if (inside(g, x, z)) return 0; let m = 9; for (let i = 0; i < g.length; i++) { const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); m = Math.min(m, Math.hypot(x - ax - ex * t, z - az - ez * t)); } return m; }
+
 /** Splits walls at roof steps so each piece runs from the lower roof (or the ground) to the roof directly above it. */
 function walls(b: Bld) {
   const base = b.parts[0], up = b.parts.slice(1), E = .5;
@@ -86,7 +89,7 @@ function walls(b: Bld) {
   for (const g of base.rings) for (let i = 0; i < g.length; i++) {
     const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], l = Math.hypot(bx - ax, bz - az); if (l < .02) continue; const ix = (bz - az) / l * E, iz = -(bx - ax) / l * E, ts: number[] = [];
     for (const p of up) cuts(p.rings[0], ax + ix, az + iz, bx + ix, bz + iz, ts);
-    for (const [t0, t1, k] of runs(l, ts, t => { const x = ax + (bx - ax) * t + ix, z = az + (bz - az) * t + iz; let y = base.y1, f = base.inset ? 0 : 1; for (const p of up) if (p.y1 > y + .02 && insidePart(p, x, z)) { y = p.y1; f = p.rise ? 2 : 1; } return `${y}|${f}`; })) { const [y, f] = k.split('|').map(Number); add(ax, az, bx, bz, t0, t1, base.y0, y, f === 1, true, false); if (up.length && y > base.y1 + .04) b.strips.push([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y, ix * 1.7, iz * 1.7]); }
+    for (const [t0, t1, k] of runs(l, ts, t => { const x = ax + (bx - ax) * t + ix, z = az + (bz - az) * t + iz; let y = base.y1, f = base.inset ? 0 : 1; for (const p of up) if (p.y1 > y + .02 && insidePart(p, x, z)) { y = p.y1; f = p.rise ? 2 : 1; if (p.roof) y -= Math.min(.4, 1.2 * outside(p.rings[0], x - ix, z - iz)); } return `${y.toFixed(2)}|${f}`; })) { const [y, f] = k.split('|').map(Number); add(ax, az, bx, bz, t0, t1, base.y0, y, f === 1, true, false); if (up.length && y > base.y1 + .04) b.strips.push([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, y, ix * 1.7, iz * 1.7]); }
   }
   for (const p of up) for (const g of p.rings) for (let i = 0; i < g.length; i++) {
     const [ax, az] = g[i], [bx, bz] = g[(i + 1) % g.length], l = Math.hypot(bx - ax, bz - az); if (l < .02) continue; const ox = -(bz - az) / l * E, oz = (bx - ax) / l * E, ts: number[] = [];
@@ -143,7 +146,7 @@ export function layout(r: TileRaw): Layout {
     looks(b); if (b.fl & PART.OPEN) return; walls(b); const shop = b.sty === STY.RETAIL || b.sty === STY.PIER || b.sty === STY.OFFICE, want = b.sty === STY.SHED ? 5 : shop ? 6 : 4;
     for (const w of b.walls) {
       let y = 0, c = 0; const m = Math.max(1, Math.min(8, Math.round(w.L / 3))); for (let i = 0; i < m; i++) { const t = (i + .5) / m * w.L, x = Math.floor(w.ax + w.tx * t + w.nx * .8), z = Math.floor(w.az + w.tz * t + w.nz * .8); if (x < 0 || z < 0 || x >= TILE || z >= TILE) continue; const o = own[z * TILE + x]; if (o >= 0 && o !== k) { c++; y = y ? Math.min(y, blds[o].parts[0].y1) : blds[o].parts[0].y1; } } if (c > m * .6) w.free = y;
-      if (!w.ground || w.L < 2.4 || c > m * .6) continue;
+      if (!w.ground || w.L < 1.8 || c > m * .6) continue;
       const mx = (w.ax + w.bx) / 2, mz = (w.az + w.bz) / 2; for (let d = 1.5; d < 46; d += 2) { const x = mx + w.nx * d, z = mz + w.nz * d; if (x < 0 || z < 0 || x >= TILE || z >= TILE) { w.front = Math.max(30, d); break; } const o = own[(z | 0) * TILE + (x | 0)]; if (o >= 0 && (o !== k || d > 3)) break; if (road[(z / 4 | 0) * n + (x / 4 | 0)] & want) { w.front = d; break; } }
     }
     let main: Wall | undefined, best = 1e9; for (const w of b.walls) { if (!w.ground || w.L < 2.4 || w.front > 45) continue; const s = w.front - Math.min(w.L, 14) * .8; if (s < best) { best = s; main = w; } }
