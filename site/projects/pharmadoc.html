@@ -1,0 +1,41 @@
+<p>Drug makers receive supplier files as long PDFs that mix certificates, specifications, declarations and letters, some of them scanned. Finding one fact can mean reading the whole thing. PharmaDoc lets you ask a question and get an answer with its source.</p>
+<p>I built it as project 8 of the Pfizer AI document externship, run through Extern. It works on sample supplier documents and uses only open-source models, so the files never have to go to an outside AI service.</p>
+<h3>How it works</h3>
+<ol>
+<li><b>Read.</b> It pulls the text from each page. A page with almost no text is treated as a scan and goes through OCR.</li>
+<li><b>Sort.</b> Each page gets a document type, and continued pages are joined to the document they belong to.</li>
+<li><b>Index.</b> Each document is split into small pieces that never cross from one document into another, then stored for search by meaning.</li>
+<li><b>Route.</b> Mistral 7B decides which document type a question is about, and the search looks there first. If it isn't sure, it searches everything.</li>
+<li><b>Answer.</b> The model answers only from the pieces it found, cites the source and shows a confidence score.</li>
+</ol>
+<h3>Results</h3>
+<p>I asked six test questions about a 12-page sample file and checked every answer against the PDF.</p>
+<div class="tbl"><table>
+<tr><th>Measure</th><th class="n">Result</th></tr>
+<tr><td>Answers with the right facts</td><td class="n">6 of 6</td></tr>
+<tr><td>Questions sent to the right document type</td><td class="n">4 of 6</td></tr>
+<tr><td>Average response time</td><td class="n">3.3 seconds</td></tr>
+<tr><td>Reading and indexing 12 pages, 2 of them scanned</td><td class="n">7.6 seconds</td></tr>
+</table></div>
+<p>All six had the right facts, but one also listed materials that didn't belong (see below). The two routing misses still got correct answers because the app fell back to searching everything. Six questions is a small test, so I read this as a working prototype, not proof that it's ready for regulated work.</p>
+<h3>What broke</h3>
+<ul>
+<li><b>A wrong label leaked into an answer.</b> One page was tagged as a packaging document because it used a lot of packaging words, so the packaging answer also listed the product's own materials. The fix I'd make is to trust the page title more and have the model double-check low-scoring pages.</li>
+<li><b>The first model setup wouldn't build.</b> The library I planned to use failed on Python 3.13, so I moved to Ollama. Loading the model still takes about three minutes the first time.</li>
+</ul>
+<h3>The tests behind the choices</h3>
+<p><b>Which model?</b> I ran the same three questions through three models with the same search results, so only the model changed.</p>
+<div class="tbl"><table>
+<tr><th>Model</th><th>What I found</th></tr>
+<tr><td>Gemini 3.5 Flash Lite</td><td>Fastest and most complete, but documents leave your network</td></tr>
+<tr><td>Mistral 7B</td><td>Right on simple lookups, skipped details in a long summary</td></tr>
+<tr><td>Phi-2</td><td>Gave half of a sterilization answer. I wouldn't trust it here</td></tr>
+</table></div>
+<p><b>Which OCR tool?</b> I checked eight key values on a certificate. PaddleOCR and Tesseract got all eight. EasyOCR got six, and one miss swapped a zero for the letter O, which is the kind of error that slips past a quick check.</p>
+<h3>What I'd do next</h3>
+<ul>
+<li>Add exact keyword search for things like part and lot numbers, which search by meaning can miss.</li>
+<li>Ask a follow-up question when the app isn't sure which document you mean.</li>
+<li>Test on many more questions and files.</li>
+</ul>
+<p class="stack">Python, Mistral 7B, Ollama, FAISS, PyMuPDF, Tesseract OCR, Gradio</p>
