@@ -1,6 +1,6 @@
 /** Minimap and full map, drawn from the same pre-rendered 2 m/px overview. */
 import { gunzipJson } from '../world/format';
-export interface Manifest { version: number; origin: number[]; tile: number; tiles: number[][]; map: number[]; backdrop: any; bounds: { santa_monica: number[][][]; mar_vista: number[][][] }; sources: Record<string, string> }
+export interface Manifest { version: number; origin: number[]; tile: number; tiles: number[][]; packs?: Record<string, number[]>; map: number[]; backdrop: any; bounds: { santa_monica: number[][][]; mar_vista: number[][][] }; sources: Record<string, string> }
 export const inRing = (x: number, z: number, r: number[][]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 export interface Marks { x: number; z: number; yaw: number; route?: number[][]; dest?: number[] }
 

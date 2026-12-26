@@ -16,7 +16,7 @@ export class Streamer {
   private workers: Worker[] = []; private busy = new Set<string>(); private ready: { id: string; out: Built }[] = []; private failed = new Map<string, number>(); private rr = 0;
   gmat = groundMaterial(); mmat = groundMaterial(true); bmat = buildingMaterial(); downloaded = 0; hide = new Set<string>();
   onTile?: (raw: TileRaw) => void;
-  constructor(public world: CollisionWorld, tiles: number[][], private base: string) {
+  constructor(public world: CollisionWorld, tiles: number[][], private base: string, private packs?: Record<string, number[]>) {
     for (const [x, z, b] of tiles) this.index.set(`${x}_${z}`, b);
     for (let i = 0; i < 2; i++) { const w = new Worker(new URL('./build.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { this.busy.delete(e.data.id); if (e.data.err) { this.failed.set(e.data.id, performance.now()); console.warn(`tile ${e.data.id}: ${e.data.err}`); } else this.ready.push(e.data); }; this.workers.push(w); }
   }
@@ -27,7 +27,7 @@ export class Streamer {
     const want: [number, string][] = [], c = Math.ceil(this.radius / TILE), px = Math.floor(x / TILE), pz = Math.floor(z / TILE);
     for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) { const id = `${px + i}_${pz + j}`; if (!this.index.has(id) || this.live.has(id) || this.busy.has(id) || this.ready.some(r => r.id === id)) continue; const d = this.dist(id, x, z); if (d < this.radius && performance.now() - (this.failed.get(id) ?? -1e9) > 5000) want.push([d, id]); }
     want.sort((a, b) => a[0] - b[0]);
-    for (const [, id] of want) { if (this.busy.size >= 6) break; this.busy.add(id); this.workers[this.rr++ % this.workers.length].postMessage({ id, url: `${this.base}tiles/${id}.bin` }); }
+    for (const [, id] of want) { if (this.busy.size >= 6) break; this.busy.add(id); this.workers[this.rr++ % this.workers.length].postMessage({ id, url: this.packs?.[id] ? `${this.base}packs/${this.packs[id][0]}.bin#${this.packs[id][1]},${this.packs[id][2]}` : `${this.base}tiles/${id}.bin` }); }
     if (this.ready.length) { this.ready.sort((a, b) => this.dist(a.id, x, z) - this.dist(b.id, x, z)); const r = this.ready.shift()!; if (this.dist(r.id, x, z) < this.radius + TILE) this.mount(r.id, r.out); }
     for (const t of this.live.values()) {
       const d = this.dist(t.id, x, z); if (d > this.radius + TILE * .75) { this.unmount(t); continue; }

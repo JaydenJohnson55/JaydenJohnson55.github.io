@@ -57,11 +57,17 @@ function decks(r: TileRaw): Geo {
   return B.geo();
 }
 
+/** Hosts that prefer fewer files can serve tiles in packs: "file#offset,length". The last few packs are kept. */
+const packs = new Map<string, Promise<ArrayBuffer>>();
+async function load(url: string): Promise<ArrayBuffer> {
+  const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }, [file, cut] = url.split('#'); if (!cut) return get(url);
+  let p = packs.get(file); if (!p) { packs.set(file, p = get(file)); p.catch(() => packs.delete(file)); if (packs.size > 6) packs.delete(packs.keys().next().value!); } const [o, n] = cut.split(',').map(Number); return (await p).slice(o, o + n);
+}
+
 self.onmessage = async (e: MessageEvent<{ id: string; url: string }>) => {
   const { id, url } = e.data;
   try {
-    const res = await fetch(url); if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const raw = await gunzip(await res.arrayBuffer()), r = applyOverrides(decodeTile(raw)); let y0 = 1e9, y1 = -1e9; for (const v of r.height) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
+    const raw = await gunzip(await load(url)), r = applyOverrides(decodeTile(raw)); let y0 = 1e9, y1 = -1e9; for (const v of r.height) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
     const out: Built = { raw, ground: ground(r), marks: marks(r), bld: buildings(r), det: buildingDetail(r), deck: decks(r), y0: y0 / 100, y1: y1 / 100 }, tr: Transferable[] = [raw];
     for (const g of [out.ground, out.marks, out.bld, out.det, out.deck]) { tr.push(g.pos.buffer, g.nor.buffer, g.idx.buffer, g.a.buffer); if (g.b) tr.push(g.b.buffer); }
     (self as any).postMessage({ id, out }, tr);

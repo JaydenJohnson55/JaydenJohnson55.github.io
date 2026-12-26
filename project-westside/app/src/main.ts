@@ -37,7 +37,7 @@ async function boot() {
   try { r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { $('#load').textContent = 'This page needs WebGL 2. Turn on hardware acceleration in your browser settings, or try another browser.'; return; }
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.22; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, .12, 14000), sky = new Sky(); scene.fog = sky.fog; scene.add(sky.group);
-  const man = await json<Manifest>('manifest.json'), world = new CollisionWorld(), stream = new Streamer(world, man.tiles, BASE); scene.add(stream.group);
+  const man = await json<Manifest>('manifest.json'), world = new CollisionWorld(), stream = new Streamer(world, man.tiles, BASE, man.packs); scene.add(stream.group);
   void sky.backdrop(BASE, man.backdrop).catch(e => console.warn('backdrop', e));
   const lamps = new Lamps(stream); scene.add(lamps.group);
   const me = new Controller(world), avatar = new Avatar(); scene.add(avatar.root);
