@@ -1,6 +1,6 @@
 """Fuse vectors + DEM + lidar into world features: heights, building massing, road widths, decks, trees, furniture."""
 import hashlib, json, pickle, sys, time
-from collections import defaultdict
+from collections import Counter as Counter_, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np, rasterio, rasterio.features, rasterio.merge, shapely
 from rasterio.transform import from_origin
@@ -195,7 +195,27 @@ def repair_ground(segs, low, d):
             ends = [float(np.median(sample(d, *shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(max(0, e - 2), min(g.length, e + 2), 5))).T))) for e in (a, b)]; c = np.linspace(*ends, len(t)); m = s["w"] / 2 + (3 if s["cls"] in CARS else 1.2); q3 += 1
             for o in np.arange(-m, m + .1, .5):
                 w = min(1, (m - abs(o)) / 1 + .3); X = P[:, 0] + o * N[:, 0]; Y = P[:, 1] + o * N[:, 1]; ok = own_ground(X, Y, g); i = np.clip((X[ok] - X0).astype(int), 0, W - 1); j = np.clip((Y1 - Y[ok]).astype(int), 0, H - 1); d[j, i] = np.where(np.abs(d[j, i] - c[ok]) < 7, d[j, i] * (1 - w) + c[ok] * w, d[j, i])
-    print(q3, "underpasses graded"); print(f"ground repair: {n} m2 of bridge approach restored, {k} m of hillside road levelled", flush=True); return d
+    # 3b) Wide or short-segmented crossings: fill the ground under each bridge smoothly from the same roads on either side of it.
+    con = defaultdict(list)
+    for s in road:
+        for c_, _ in s["conn"]: con[c_].append(s)
+    q4 = 0
+    for poly in over.geometries:
+        core = poly.buffer(-.8)
+        if core.is_empty: continue
+        und = [road[a] for a in rt.query(core, predicate="intersects") if not road[a]["bridge"] and not road[a]["tunnel"] and road[a]["g"].intersection(core).length > 3.5]
+        if not und: continue
+        ids = {id(s) for s in und}; nxt = [r for s in und for c_, _ in s["conn"] for r in con[c_] if id(r) not in ids and not r["bridge"] and not r["tunnel"]]
+        x0, y0, x1, y1 = poly.bounds; x0 = int(x0) - 30; y1 = int(y1) + 30; ww = int(x1) + 30 - x0; hh = y1 - int(y0) + 30; i, j = x0 - X0, Y1 - y1
+        if i < 0 or j < 0 or i + ww > W or j + hh > H or ww * hh > 900000: continue
+        tf = from_origin(x0, y1, 1, 1); ras = lambda gs: rasterio.features.rasterize([(g_, 1) for g_ in gs], (hh, ww), transform=tf).astype(bool) if gs else np.zeros((hh, ww), bool)
+        lane = ras([s["g"].buffer(s["w"] / 2 + 3) for s in und + nxt]); fill = ras([poly.buffer(7)]) & ras([s["g"].buffer(s["w"] / 2 + 3) for s in und]); edge = lane & ~fill & ndi.binary_dilation(fill, iterations=2)
+        if edge.sum() < 8: continue
+        D = d[j:j + hh, i:i + ww]; near_ = ndi.distance_transform_edt(~edge, return_distances=False, return_indices=True); v = np.where(edge, D, D[tuple(near_)]); act = fill | edge; wt = act.astype(float)
+        for _ in range(500):
+            num = sum(np.roll(v * wt, sft, ax) for sft, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1))); den = sum(np.roll(wt, sft, ax) for sft, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1))); v = np.where(fill & (den > 0), num / np.maximum(den, 1), v)
+        D[fill] = v[fill]; q4 += int(fill.sum())
+    print(q3, "underpasses graded;", q4, "m2 filled under bridges"); print(f"ground repair: {n} m2 of bridge approach restored, {k} m of hillside road levelled", flush=True); return d
 
 def elevated_rail(segs, low, d):
     """OSM often ends the bridge tag before the viaduct ends, so rail structures are read from lidar instead."""
@@ -209,8 +229,11 @@ def extend_bridges(segs, low, d):
     """OSM bridge tags often stop at the abutment line while the cut below reaches further: follow the lidar deck until the ground meets it."""
     n = 0
     for s in segs:
-        if s["cls"] not in CARS or not s["bridge"]: continue
-        L = s["g"].length; t = np.arange(0, L + .5, 1.0); P = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], t)); z = sample(low, P[:, 0], P[:, 1]); up = ndi.median_filter((np.where(z > 900, 0, z - sample(d, P[:, 0], P[:, 1])) > .5).astype(np.uint8), 5, mode="nearest"); out = []
+        foot = s["cls"] in ("footway", "cycleway", "path", "pedestrian")
+        if not (s["cls"] in CARS or foot) or not s["bridge"]: continue
+        L = s["g"].length; t = np.arange(0, L + .5, 1.0); P = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], t)); z = sample(low, P[:, 0], P[:, 1])
+        if foot: z = np.max([np.where((q := sample(low, P[:, 0] + dx, P[:, 1] + dy)) > 900, -99, q) for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))], 0)
+        up = ndi.median_filter((np.where(z > 900, 0, z - sample(d, P[:, 0], P[:, 1])) > (1.5 if foot else .5)).astype(np.uint8), 5, mode="nearest"); out = []
         for a, b in s["bridge"]:
             i, j = int(a * L), min(len(t) - 1, int(np.ceil(b * L))); i0, j0 = i, j
             while i > 0 and up[i - 1] and i0 - i < 60: i -= 1
@@ -254,10 +277,14 @@ def decks(segs, low, lat, d1):
         off = 0 if d["cls"] in CARS | {"rail"} else CURB
         if d["cls"] == "steps":
             shift(d, e, d["ty"][e] + off - d["y"][e]); continue
-        T = d["P"][e] - d["P"][1 if e == 0 else -2]; T /= np.hypot(*T) or 1; R = np.array([3, 5, 7] if d["w"] < 4.5 else [3, 5, 7, 9, 12, 15, 18]); X = np.array([d["P"][e] + T * q for q in R]); g = terrain_y(lat, X[:, 0], X[:, 1])
+        T = d["P"][e] - d["P"][1 if e == 0 else -2]; T /= np.hypot(*T) or 1; R = np.array([3, 5, 7] if d["w"] < 4.5 else np.arange(3, 31, 1.5)); X = np.array([d["P"][e] + T * q for q in R]); g = terrain_y(lat, X[:, 0], X[:, 1])
         ok = np.nonzero(np.abs(g + off - d["y"][e]) < .25 + .07 * R)[0]
         if not len(ok): d["open_end"] = True; continue          # no ground at deck level: report it, do not fake a ramp
-        k = max(1, int(ok[0])); X, g, R = X[:k + 1], g[:k + 1], R[:k + 1]; t = R / R[-1]; y = d["y"][e] * (1 - t) + (g[-1] + off + .015) * t; y = np.maximum(y, g + off + .015); N = np.repeat(d["N"][e][None], len(R), 0)
+        k = max(1, int(ok[0]))
+        if d["w"] >= 4.5:                                         # carry the deck past any dip the 4 m grid leaves behind the abutment
+            bad = np.nonzero(np.abs(g + off - d["y"][e]) >= .25 + .07 * R)[0]; bad = bad[bad < len(R) - 1]
+            if len(bad): k = int(ok[ok > bad[-1]][0]) if (ok > bad[-1]).any() else k
+        X, g, R = X[:k + 1], g[:k + 1], R[:k + 1]; t = R / R[-1]; y = d["y"][e] * (1 - t) + (g[-1] + off + .015) * t; y = np.maximum(y, g + off + .015); N = np.repeat(d["N"][e][None], len(R), 0)
         if e == 0: d["P"] = np.vstack([X[::-1], d["P"]]); d["N"] = np.vstack([N, d["N"]]); d["y"] = np.r_[y[::-1], d["y"]]; d["ty"] = np.r_[g[::-1], d["ty"]]
         else: d["P"] = np.vstack([d["P"], X]); d["N"] = np.vstack([d["N"], N]); d["y"] = np.r_[d["y"], y]; d["ty"] = np.r_[d["ty"], g]
     print("deck ends without ground at deck level:", sum("open_end" in d for d in out), [(segs[d["seg"]]["cls"], segs[d["seg"]]["name"], [round(float(q)) for q in d["P"][0] - [E0, N0]]) for d in out if "open_end" in d][:12])
@@ -282,6 +309,46 @@ def trees(top, low, mult, cnt, d1, blds, segs, st):
     print(len(x), "trees from lidar canopy;", int(palm.sum()), "palm-shaped", flush=True)
     return np.c_[x, y, h, np.clip(r, .8, 9), palm]
 
+# Tree record kind (one integer): bit 0 palm crown, bits 1-3 shape, bits 4-6 foliage colour, bit 7 species known, bit 8 stands in a paved tree well.
+ROUND, FAN, FEATHER, CONE, UMBRELLA, COLUMN, OPEN = range(7); GREEN, DARK, GREY, LILAC, PURPLE, PINK, OLIVE = range(7)
+SPECIES = [("washingtonia|brahea|trachycarpus|livistona|chamaerops", FAN, GREEN), ("phoenix|syagrus|archontophoenix|howea|butia|caryota|dypsis|cocos|jubaea|palm", FEATHER, GREEN),
+    ("cedrus atlantica|cedrus libani", CONE, GREY), ("cedrus|araucaria|sequoia|picea|pinus canariensis|pinus eldarica|metasequoia|taxodium|cupressus arizonica|calocedrus", CONE, DARK),
+    ("pinus", UMBRELLA, DARK), ("juniperus|cupressus|podocarpus macro|afrocarpus macro|casuarina|callitropis|hesperocyparis", COLUMN, DARK), ("ginkgo|liquidambar|lophostemon|pyrus|populus|brachychiton populneus|stenocarpus|hymenosporum|tristaniopsis|acer", COLUMN, GREEN),
+    ("jacaranda", OPEN, LILAC), ("prunus cerasifera|purple", ROUND, PURPLE), ("lagerstroemia|cercis|bauhinia|chitalpa|ceiba|chorisia", ROUND, PINK),
+    ("olea|metrosideros|eucalyptus|corymbia|melaleuca quin|acacia|geijera", OPEN, GREY), ("tipuana|albizia|platanus|erythrina|schinus molle|koelreuteria|gleditsia|ulmus|cassia|grevillea|robinia|dracaena|yucca", OPEN, GREEN),
+    ("magnolia|ficus macro|quercus|ceratonia|eriobotrya", ROUND, DARK), ("melaleuca|callistemon|arbutus|schinus", ROUND, OLIVE)]
+HRANGE = {"01-15": (2.5, 5), "15-30": (4.5, 9.5), "30-45": (9, 14), "45-60": (13.5, 18.5), "60+": (18, 34)}
+
+def city_trees(T, top, d1):
+    """Santa Monica's own street-tree inventory replaces lidar guesses wherever the two describe the same tree: surveyed trunk
+    position and species from the city, height from lidar. Inventory trees lidar cannot see (planted or cut since) keep the city's size class."""
+    f = RAW / "city_trees.json"
+    if not f.exists(): return T
+    import re; from scipy.spatial import cKDTree
+    C = [(q["geometry"]["x"], q["geometry"]["y"], (q["attributes"]["botanicalname"] or "").strip().lower(), (q["attributes"]["height"] or "").strip(), (q["attributes"]["location_type"] or "").strip(), float(q["attributes"]["canopy_spread__ft_"] or 0)) for q in json.loads(f.read_text())["features"] if q.get("geometry") and isinstance(q["geometry"].get("x"), (int, float))]
+    C = [c for c in C if c[2] and not re.search("vacant|stump|unknown|unsuitable", c[2]) and X0 + 9 < c[0] < X0 + W - 9 and Y1 - H + 9 < c[1] < Y1 - 9]
+    n = np.clip(top - d1, 0, 60); n[top < -900] = 0; tr = cKDTree(T[:, :2]); drop = np.zeros(len(T), bool); out = []; seen = Counter_()
+    for x, y, sp, hc, loc, cs in C:
+        form, col = next(((a, b) for rx, a, b in SPECIES if re.search(rx, sp)), (ROUND, GREEN)); palm = form in (FAN, FEATHER); lo_, hi_ = HRANGE.get(hc, (3, 14)); j, i = int(Y1 - y), int(x - X0)
+        k = tr.query([x, y], distance_upper_bound=3.2)[1]; near = float(n[j - 2:j + 3, i - 2:i + 3].max()); h = float(T[k, 2]) if k < len(T) and not drop[k] else near
+        if h < 2.2 or h > hi_ * 1.9: h = (lo_ + hi_) / 2 if h > 2.2 else lo_; seen["size from inventory"] += 1
+        else: seen["height from lidar"] += 1
+        r = cs * .3048 / 2 if cs >= 3 else (float(T[k, 3]) if k < len(T) else h * .3)
+        r = float(np.clip(r, 1.6, 3.2)) if palm else float(np.clip(r, .8, min(11, h * .85)))
+        for m in tr.query_ball_point([x, y], max(2.4, r * .75)): drop[m] = True
+        out.append((x, y, h, r, int(palm) | form << 1 | col << 4 | 128 | (256 if "Well" in loc else 0)))
+    T = T.copy(); T[:, 4] = np.where(T[:, 4] > 0, 1 | FAN << 1, 0); print(len(out), "city trees with species;", dict(seen), ";", int(drop.sum()), "lidar crowns replaced", flush=True)
+    return np.vstack([T[~drop], np.array(out)])
+
+def city_poles(fu, st):
+    """City signal poles replace OSM's intersection-centre signal points inside Santa Monica. Parking meters are added."""
+    g = RAW / "city_signals.json"; m = RAW / "city_meters.json"
+    if not g.exists(): return fu
+    sm = st["sm"]; shapely.prepare(sm); q = lambda f, ok=lambda a: True: [(e["geometry"]["x"], e["geometry"]["y"]) for e in json.loads(f.read_text())["features"] if e.get("geometry") and isinstance(e["geometry"].get("x"), (int, float)) and ok(e["attributes"])]
+    s = q(g, lambda a: "SIGNAL" in (a["pole_usage"] or "").upper()); mt = q(m) if m.exists() else []
+    fu = [f for f in fu if not (f[0] == 1 and sm.contains(Point(f[1], f[2])))]; print(len(s), "city signal poles,", len(mt), "parking meters", flush=True)
+    return fu + [(1, x, y) for x, y in s] + [(14, x, y) for x, y in mt]
+
 FUR = dict(street_lamp=0, traffic_signals=1, stop=2, bus_stop=3, bench=4, bicycle_parking=5, bicycle_rental=6, fire_hydrant=7, post_box=8, waste_basket=9, drinking_water=10, bollard=11, power_pole=12, utility_pole=12, fountain=13, lighting=0, picnic_table=4)
 
 if __name__ == "__main__":
@@ -290,6 +357,7 @@ if __name__ == "__main__":
     dd = np.where(d < -50, 0, d)
     segs = segments(low, None, st); L9 = np.where(low < -900, 9999, low); elevated_rail(segs, L9, dd); extend_bridges(segs, L9, dd); d = np.where(d < -50, d, repair_ground(segs, L9, dd)); dd = np.where(d < -50, 0, d); lat = lattice(d, st, segs)
     dk = decks(segs, np.where(low < -900, 9999, low), lat, dd)
-    bl = buildings(low, dd, st, segs); tr = trees(top, low, mult, cnt, dd, bl, segs, st)
+    bl = buildings(low, dd, st, segs); tr = city_trees(trees(top, low, mult, cnt, dd, bl, segs, st), top, dd)
     fu = [(FUR[r["class"]], r["g"].centroid.x, r["g"].centroid.y) for r in load("infrastructure", ["class"]) if r["class"] in FUR and r["g"].geom_type in ("Point", "Polygon")]
+    fu = city_poles(fu, st)
     pickle.dump(dict(segs=segs, decks=dk, blds=bl, trees=tr, furn=np.array(fu)), open(WORK / "features.pkl", "wb")); print(f"done {time.time()-t0:.0f}s")

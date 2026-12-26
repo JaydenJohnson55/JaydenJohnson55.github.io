@@ -34,10 +34,19 @@ def clean(n):
     n = re.sub(r"\s*[|(\[].*$", "", n).strip(); n = re.sub(r"\s+[-–—]\s+.*$", "", n); n = re.sub(r",?\s+(inc|llc|ltd|corp|co)\.?$", "", n, flags=re.I)
     return re.sub(r"\s+(in |of |at |- )?(downtown )?(santa monica|mar vista|los angeles)(,? ca(lifornia)?)?$", "", n, flags=re.I).strip(" -,") or n
 
+# Health providers, therapists and trainers often trade under a person's name or from home.
+PRIVATE = re.compile(r"\b(dr|m\.?d|dds|dmd|phd|physicians?|doctors?|surg\w*|clinic\w*|recovery|rehab\w*|therap\w*|psych\w*|dent\w*|orthodon\w*|counsel\w*|brain|outpatient|specialt\w+|personal train\w*|trainer|realtor|attorney|esq|tutor\w*|massage|acupunct\w*|chiropract\w*|residence)\b", re.I)
+# Private homes listed as sights, and listings placed in the wrong city.
+BLOCK = re.compile(r"^(rodeo drive.*|.*\b(house|residence|home))$", re.I)
+def blocked(n, c): return n.lower().startswith("rodeo drive") or c == "historic_site" and bool(BLOCK.match(n))
+HOMEADDR = re.compile(r"\b(apt|apartment|unit|bungalow)\b", re.I)
+def hospital_ok(n): return bool(re.search(r"\b(hospital|medical center)\b", n, re.I)) and not re.search(r"\b(group|associates|office|suite)\b", n, re.I)
+
 def main():
     t0 = time.time(); F = pickle.load(open(WORK / "features.pkl", "rb")); st = study(); area = st["area"]; shapely.prepare(area); lat = np.load(WORK / "lattice.npy")
     B = [b for b in F["blds"] if not b["open"]]; G = [b["g"] for b in B]; BT = shapely.STRtree(G)
     S = [s for s in F["segs"] if s["name"] and s["cls"] not in ("rail", "footway", "steps", "service") and not s["bridge"]]; SG = [s["g"] for s in S]; RT = shapely.STRtree(SG); SK = [key(s["name"]) for s in S]
+    MAIN = {key(s["name"]) for s in S if s["cls"] in ("primary", "secondary")}
     info = {r["id"]: r for r in load("building", ["id", "subtype", "class", "num_floors"])}
     house = [(info.get(b["id"]) or {}).get("class") in ("house", "detached", "semidetached_house", "terrace", "garage", "garages", "shed", "bungalow") for b in B]
     walls = {}
@@ -61,6 +70,8 @@ def main():
         n = name(r); c = CAT.get(r["basic_category"])
         if not n or not c or (r["confidence"] or 0) < .77 or r["operating_status"] == "permanently_closed" or any(s["dataset"] == "BrightQuery" for s in r["sources"]) or not area.contains(r["g"]): continue
         if re.search(r"\b(apt|apartment|bdr|bedroom|condo|sublet|airbnb|private home|atm|online|access point|donation center)\b", n, re.I): continue
+        ad0 = (r["addresses"] or [{}])[0].get("freeform") or ""
+        if blocked(n, r["basic_category"]) or PRIVATE.search(n) or HOMEADDR.search(ad0) or r["basic_category"] == "hospital" and not hospital_ok(n): cnt["private or medical"] += 1; continue
         n = clean(n)
         if not 2 <= len(n) <= 34: cnt["name unusable"] += 1; continue
         p = np.array([r["g"].x, r["g"].y]); k = re.sub(r"[^a-z0-9]", "", n.lower())
@@ -73,6 +84,8 @@ def main():
                 t = float(np.clip((p - a) @ u, .8, L - .8)); q = a + u * t; cost = np.hypot(*(p - q)) + d0 * 2 + (0 if sk and sk in hit else 12 if hit else 40) + (6 if L < 5 else 0)
                 if best is None or cost < best[0]: best = (cost, i, w, t)
         if best is None or best[0] > 75: cnt["no street wall"] += 1; continue
+        # A listing on a house is shown only on a main street, where houses are often shops.
+        if B[best[1]]["sty"] in (0, 8) and not walls[best[1]][best[2]][4] & MAIN: cnt["at a house"] += 1; continue
         seen[k].append(p); put[best[1], best[2]].append((best[3], n, c, r["confidence"], ad)); cnt["placed"] += 1
 
     signs = []; biz = []
@@ -96,7 +109,7 @@ def main():
     for i, b in enumerate(B):
         r = info.get(b["id"]) or {}; q = b["g"].representative_point(); top = max(p[1] + p[2] for p in b["parts"]); fl = r.get("num_floors") or 0
         if r.get("subtype") not in (None, "residential", "outbuilding"): public.add(i)
-        nm = "" if house[i] else (b["name"] or "")
+        nm = "" if house[i] or PRIVATE.search(b["name"] or "") or b["sty"] in (0, 8) and r.get("subtype") in (None, "residential") else (b["name"] or "")
         if nm or fl: named.append([round(q.x - E0, 1), round(N0 - q.y, 1), round(top, 1), nm, (r.get("class") or r.get("subtype") or "building").replace("_", " "), fl, round(b["g"].area)])
     for x, z, _, _, ad in biz:      # building addresses come from the business listings themselves; the county address file is proprietary
         m = re.match(r"\s*(\d+[\w-]*\s+.+?)(?:\s*(?:,|#|\bste\b|\bsuite\b|\bunit\b|\bapt\b|\bfl\b).*)?$", ad, re.I)

@@ -7,10 +7,9 @@ import { applyOverrides } from './overrides';
 import type { Geo } from './geo';
 import { buildingMaterial } from '../buildings/material';
 import { groundMaterial } from './materials';
-import { FURNITURE, TREES, propMat, treeMat } from './props';
+import { FURNITURE, LEAF, TREES, propMat, treeMat } from './props';
 
 interface Live { id: string; tx: number; tz: number; group: THREE.Group; near: THREE.Object3D[]; trees: THREE.InstancedMesh[]; bytes: number; raw: TileRaw }
-const TREE_TINTS = [0x9db37a, 0x8aa870, 0xb0bd80, 0x7f9d6e, 0xb8c08a, 0x93a97f].map(h => new THREE.Color(h).multiplyScalar(1.1));
 
 export class Streamer {
   group = new THREE.Group(); live = new Map<string, Live>(); index = new Map<string, number>(); radius = 800; detailRadius = 320; treeRadius = 170;
@@ -49,12 +48,12 @@ export class Streamer {
     if (o.det.idx.length) { const m = this.mesh(o.det, this.bmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); L.near.push(m); }
     if (o.deck.idx.length) { const m = this.mesh(o.deck, this.gmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); }
     const q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), mx = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
-    for (const kind of [0, 1]) {
-      const ids: number[] = []; for (let i = 0; i < raw.tree.length; i += 5) if (raw.tree[i + 4] % 2 === kind) ids.push(i); if (!ids.length) continue;
-      const hi = new THREE.InstancedMesh(TREES[kind][0], treeMat, ids.length), lo = new THREE.InstancedMesh(TREES[kind][1], treeMat, ids.length);
-      ids.forEach((i, k) => { const x = raw.tree[i] / Q, z = raw.tree[i + 1] / Q, h = raw.tree[i + 2] / 5, r = raw.tree[i + 3] / 20; q.setFromAxisAngle(up, (i * 2.399) % 6.28); mx.compose(v.set(x, heightAt(raw.height, x, z) + .05, z), q, s.set(kind ? Math.max(1.5, r) : r * 1.12, h, kind ? Math.max(1.5, r) : r * 1.12)); hi.setMatrixAt(k, mx); hi.setColorAt(k, kind ? TREE_TINTS[2] : TREE_TINTS[(i / 5) % TREE_TINTS.length]); });
+    const forms: number[][] = TREES.map(() => []); for (let i = 0; i < raw.tree.length; i += 5) { const k = raw.tree[i + 4]; forms[k & 1 && !(k >> 1 & 7) ? 1 : k >> 1 & 7]?.push(i); }
+    forms.forEach((ids, form) => {
+      if (!ids.length) return; const hi = new THREE.InstancedMesh(TREES[form][0], treeMat, ids.length), lo = new THREE.InstancedMesh(TREES[form][1], treeMat, ids.length);
+      ids.forEach((i, k) => { const x = raw.tree[i] / Q, z = raw.tree[i + 1] / Q, h = raw.tree[i + 2] / 5, r = raw.tree[i + 3] / 20, palm = form === 1 || form === 2, w = palm ? Math.max(form === 2 ? 2 : 1.5, r) : r * 1.12, leaf = LEAF[raw.tree[i + 4] >> 4 & 7] ?? LEAF[0]; q.setFromAxisAngle(up, (i * 2.399) % 6.28); mx.compose(v.set(x, heightAt(raw.height, x, z) + .05, z), q, s.set(w, h, w)); hi.setMatrixAt(k, mx); hi.setColorAt(k, palm ? LEAF[0][2] : leaf[(i / 5) % leaf.length]); });
       lo.instanceMatrix = hi.instanceMatrix; lo.instanceColor = hi.instanceColor; for (const m of [hi, lo]) { m.castShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); } hi.visible = false; L.trees.push(hi, lo);
-    }
+    });
     const by: number[][] = FURNITURE.map(() => []); for (let i = 0; i < raw.furn.length; i += 4) by[raw.furn[i + 2]]?.push(i);
     by.forEach((ids, k) => { if (!ids.length) return; const m = new THREE.InstancedMesh(FURNITURE[k], propMat, ids.length); ids.forEach((i, n) => { const x = raw.furn[i] / Q, z = raw.furn[i + 1] / Q; q.setFromAxisAngle(up, -raw.furn[i + 3] / 255 * Math.PI * 2); mx.compose(v.set(x, heightAt(raw.height, x, z) + .1, z), q, s.set(1, 1, 1)); m.setMatrixAt(n, mx); }); m.castShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); L.near.push(m); });
     this.group.add(group); group.updateMatrixWorld(true); this.live.set(id, L); this.world.add(raw); this.onTile?.(raw);

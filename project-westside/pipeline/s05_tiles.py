@@ -27,7 +27,7 @@ def lines(g):
 def U(gs): return shapely.unary_union([g for g in gs if g is not None and not g.is_empty])
 
 def init():
-    global OSMT, HYD, F, LAT, SEG, SEGT, COVER, COVT, COVC, BT, B, JT, JR, JP, WALKT, DECKZ, PIERS, CORR
+    global AIR, RWY, OSMT, HYD, F, LAT, SEG, SEGT, COVER, COVT, COVC, BT, B, JT, JR, JP, WALKT, DECKZ, PIERS, CORR
     F = pickle.load(open(WORK / "features.pkl", "rb")); LAT = np.load(WORK / "lattice.npy"); SEG = F["segs"]
     ways = json.loads((RAW / "osm_tags.json").read_text())["ways"]; OSMT = {s["way"]: ways.get(s["way"][1:], {}) for s in SEG if s["way"]}
     HYD = {k: shapely.STRtree([Point(x, y) for q, x, y in F["furn"] if int(q) == k]) for k in (2, 3, 7)}
@@ -61,8 +61,10 @@ def init():
         if k is not None and polys(r["g"]): COVER.append(r["g"]); COVC.append(k)
     for r in load("water", ["class", "subtype"]):
         if r["class"] in ("swimming_pool", "pond", "reflecting_pool", "basin") and polys(r["g"]): COVER.append(r["g"]); COVC.append(POOL)
-    PIERS = []
+    PIERS = []; AIR = []; RWY = []
     for r in load("infrastructure", ["class", "subtype", "names", "surface"]):
+        if r["class"] == "runway" and r["g"].geom_type == "LineString": AIR.append(r["g"].buffer(22.9, cap_style="flat")); RWY.append(r["g"])      # 150 ft wide (FAA)
+        if r["class"] in ("taxiway", "taxilane") and r["g"].geom_type == "LineString": AIR.append(r["g"].buffer(6))
         if r["class"] == "parking" and polys(r["g"]): COVER.append(r["g"]); COVC.append(PARKING)
         if r["class"] == "pier" and polys(r["g"]) and r["g"].centroid.y > 3763900 and r["g"].area > 300: PIERS.append(r["g"])
     COVT = shapely.STRtree(COVER); COVC = np.array(COVC)
@@ -113,8 +115,10 @@ def ground(bx):
         if d["cls"] in CARS:
             low = np.abs(d["y"] - d["ty"]) < .45; j = np.nonzero(low[1:] & low[:-1])[0]
             if len(j): road.append(U([LineString(d["P"][q:q + 2]).buffer(d["w"] / 2 + .2) for q in j]))
-    under = U([b["g"] for b in (B[i] for i in BT.query(big)) if not b["open"]])
-    R = U(road).buffer(2.5, quad_segs=3).buffer(-2.5, quad_segs=3); R = R.difference(under.buffer(.25))
+    pr = U([p.intersection(big) for p in PIERS]); under = U([b["g"] for b in (B[i] for i in BT.query(big)) if not b["open"] and not pr.contains(b["g"].centroid)])
+    fast = U([s["ground"].buffer(s["w"] / 2, quad_segs=4) for s in near if s["cls"] in ("motorway", "trunk")]); slow = U([g for g in road if not fast.contains(g.centroid)]) if not fast.is_empty else U(road)
+    # Bank between a freeway and the street above it stays bank: gaps are only closed among roads of the same kind.
+    R = shapely.unary_union([U([slow]).buffer(2.5, quad_segs=3).buffer(-2.5, quad_segs=3), U([fast]).buffer(2.5, quad_segs=3).buffer(-2.5, quad_segs=3)]); R = R.difference(under.buffer(.25))
     # A mapped sidewalk is better evidence than an assumed road width: where one runs along inside the drawn road, the curb moves in.
     core = U([s["ground"].buffer(max(3.2 if not s["one"] else 2.6, s["w"] / 2 - 3.2), quad_segs=3) for s in near if s["cls"] in CARS and s["sub"] not in ("alley", "driveway")])
     keep = [l.buffer(1.15) for s in near if s["cls"] == "footway" and s["sub"] not in ("crosswalk", "cycle_crossing") for l in lines(s["ground"].intersection(R).difference(core)) if l.length > 16]
@@ -138,7 +142,10 @@ def ground(bx):
     cov = defaultdict(list)
     for i in COVT.query(big): cov[int(COVC[i])].append(COVER[i].intersection(big))
     cv = {k: U(v) for k, v in cov.items()}; sand = cv.get(SAND, Polygon())
+    air = U([g.intersection(big) for g in AIR])
+    if not air.is_empty: put(PARKING, air)
     put(PATH, U(path)); put(WALK, U(walk)); put(RAILBED, U(rail)); put(PLAZA, shapely.unary_union([U(plaza), cv.get(PLAZA, Polygon())]).difference(sand))
+    if not pr.is_empty: put(SAND, pr.buffer(6).difference(cv.get(PARKING, Polygon())))      # open beach under the pier
     put(WALK, com.difference(sand)); put(GRASS, res.difference(sand).difference(shapely.unary_union([cv.get(PARKING, Polygon())])))
     # The strip between a sidewalk and its curb is a planted parkway on residential streets.
     edge = shapely.unary_union([R, out.get(WALK, Polygon())]); put(GRASS, edge.buffer(3, quad_segs=2).buffer(-3.05, quad_segs=2).difference(edge).intersection(U(resroad).buffer(9)).difference(shapely.unary_union([sand, cv.get(PARKING, Polygon()), under.buffer(.3)])))
@@ -151,7 +158,11 @@ def ground(bx):
     if not oc.is_empty: out[SAND] = shapely.unary_union([out.get(SAND, Polygon()), out[LOT].intersection(oc)]); out[LOT] = out[LOT].difference(oc)
     return out, under, near
 
-_cells = None
+def steep(x, y):
+    """No street is steeper than 45%. Ground like that inside a road outline is an abutment or retaining wall smeared by the 4 m grid."""
+    x = np.atleast_1d(np.asarray(x, float)); y = np.atleast_1d(np.asarray(y, float)); e = .8
+    return np.hypot(terrain_y(LAT, x + e, y) - terrain_y(LAT, x - e, y), terrain_y(LAT, x, y + e) - terrain_y(LAT, x, y - e)) / (2 * e) > .45
+
 def triangulate(cls, ox, oy, under):
     """Clip every class polygon to the 4 m terrain triangles so ground drapes exactly, with no overlap or z-fighting."""
     n = int(TILE / GRID); V = []; C = []; I = []; vid = {}
@@ -168,18 +179,25 @@ def triangulate(cls, ox, oy, under):
         ps = polys(G)
         if not ps: continue
         G = shapely.MultiPolygon(ps); shapely.prepare(G); full = shapely.contains(G, cells) & ~hid; part = shapely.intersects(G, cells) & ~full & ~hid
+        wall = {}
+        if c == ROAD:                                                # third points of the two triangles in each cell
+            on = np.nonzero(full | part)[0]; w1 = steep(x[on] + GRID * .67, y[on] - GRID * .33); w2 = steep(x[on] + GRID * .33, y[on] - GRID * .67); wall = {int(k): (a_, b_) for k, a_, b_ in zip(on, w1, w2) if a_ or b_}
         for q in np.nonzero(full)[0]:
+            if int(q) in wall:
+                k1, k2 = (LOT if f_ else c for f_ in wall[int(q)]); nw, ne, se, sw = (x[q], y[q]), (x[q] + GRID, y[q]), (x[q] + GRID, y[q] - GRID), (x[q], y[q] - GRID)
+                I += (vert(*nw, k1), vert(*se, k1), vert(*ne, k1), vert(*nw, k2), vert(*sw, k2), vert(*se, k2)); continue
             a, b, d, e = vert(x[q], y[q], c), vert(x[q] + GRID, y[q], c), vert(x[q] + GRID, y[q] - GRID, c), vert(x[q], y[q] - GRID, c)
             I += (a, d, b, a, e, d)                     # diagonal NW->SE, counter-clockwise seen from above
         q = np.nonzero(part)[0]
         if not len(q): continue
         t1 = np.stack([np.c_[x[q], y[q]], np.c_[x[q] + GRID, y[q]], np.c_[x[q] + GRID, y[q] - GRID]], 1); t2 = np.stack([np.c_[x[q], y[q]], np.c_[x[q] + GRID, y[q] - GRID], np.c_[x[q], y[q] - GRID]], 1)
         T = shapely.polygons(np.concatenate([t1, t2])); R = shapely.intersection(T, G)
-        for r in R:
+        for ti, r in enumerate(R):
+            w_ = wall.get(int(q[ti % len(q)])); c_ = LOT if w_ and w_[ti // len(q)] else c
             for p in polys(r):
                 if p.area < .002: continue
                 co = [np.asarray(p.exterior.coords)[:-1]] + [np.asarray(h.coords)[:-1] for h in p.interiors]; f = np.concatenate(co)
-                tri = earcut.triangulate_float64(f, np.cumsum([len(k) for k in co]).astype(np.uint32)); ids = [vert(a, b, c) for a, b in f]
+                tri = earcut.triangulate_float64(f, np.cumsum([len(k) for k in co]).astype(np.uint32)); ids = [vert(a, b, c_) for a, b in f]
                 for k in range(0, len(tri), 3):
                     A, Bq, D = f[tri[k]], f[tri[k + 1]], f[tri[k + 2]]; s = (Bq[0] - A[0]) * (D[1] - A[1]) - (Bq[1] - A[1]) * (D[0] - A[0])
                     if abs(s) < 1e-5: continue
@@ -209,6 +227,13 @@ def furniture_marks(near, R, cls, bx, out):
     cross = [s["g"] for s in near if s["sub"] == "crosswalk"]; ct = shapely.STRtree(cross) if cross else None; jt = JT
     def quad(p, u, length, w, kind): ribbon(LineString([p, p + u * length]), w, kind, out, bx, 99)
     def at(l, m): a, b = l.interpolate(max(0, m - .5)), l.interpolate(min(l.length, m + .5)); u = np.array([b.x - a.x, b.y - a.y]); return np.array(l.interpolate(m).coords[0][:2]), u / (np.hypot(*u) or 1)
+    for g in RWY:
+        if not g.intersects(bx): continue
+        ribbon(dashes(g, 36.6, 24.4), .9, 0, out, bx)
+        for o in (-22, 22): ribbon(g.offset_curve(o), .9, 0, out, bx)
+        for m0, d in ((6, 1), (g.length - 6, -1)):                 # threshold bars
+            p, u = at(g, m0)
+            for k in range(-5, 7): quad(p + np.array([-u[1], u[0]]) * (k - .5) * 3.5, u * d, 45, 1.75, 0)
     for e, u in DOMES: quad(e + u * .12, u, .62, 1.4, 7)
     lot = cls.get(PARKING, Polygon()); shapely.prepare(lot)
     for s in near:
@@ -308,7 +333,7 @@ def tree_wells(tree, cls, near, bx, out):
     pave = cls.get(WALK, Polygon()); shapely.prepare(pave); rd = [s["g"] for s in near if s["cls"] in CARS]; rt = shapely.STRtree(rd) if rd else None
     for t in tree:
         p = Point(bx.bounds[0] + t[0] / Q, bx.bounds[3] - t[1] / Q)
-        if rt is None or not pave.contains(p): continue
+        if rt is None or not pave.contains(p) or t[4] & 128 and not t[4] & 256: continue
         g = rd[rt.nearest(p)]; m = g.project(p); a, b = g.interpolate(max(0, m - .5)), g.interpolate(m + .5); u = np.array([b.x - a.x, b.y - a.y]); u /= np.hypot(*u) or 1; c = np.array([p.x, p.y]); ribbon(LineString([c - u * .6, c + u * .6]), 1.1, 5, out, bx, 99)
 
 def curbs(R, bx, road, ramp):
@@ -405,6 +430,7 @@ def build(t):
     rv = np.nonzero(C == RAMP)[0]
     if len(rv): C[rv[shapely.distance(shapely.points(x0 + V[rv, 0] / Q, y1 - V[rv, 1] / Q), R) > .04]] = RAMP_TOP
     dv, dc, di, rl = deckmesh(bx)
+    if len(K): flat = ~steep(x0 + (K[:, 0].astype(float) + K[:, 2]) / 2 / Q, y1 - (K[:, 1].astype(float) + K[:, 3]) / 2 / Q); K = K[flat]; KK = KK[flat]
     sec = {}; stats = Counter()
     i0 = int((x0 - X0) / GRID); j0 = int((Y1 - y1) / GRID); n = int(TILE / GRID) + 1; h = LAT[j0:j0 + n, i0:i0 + n]
     if h.shape != (n, n): h = np.pad(h, ((0, n - h.shape[0]), (0, n - h.shape[1])), mode="edge")
@@ -428,18 +454,22 @@ def build(t):
     sec["bpart"] = np.array(P, np.int32).reshape(-1, 9); sec["bring"] = np.array(ring, np.int32).reshape(-1, 2); sec["bpts"] = np.round(np.array(pts).reshape(-1, 2)).astype(np.int16)
     # trees and furniture
     foot = U([s["ground"].buffer(.85) for s in near if s["cls"] in ("footway", "path", "pedestrian", "unknown", "cycleway")]); solid = U([B[i]["g"].buffer(.4) for i in BT.query(bx.buffer(10))])
-    bad = shapely.unary_union([R.buffer(.45), cls.get(ALLEY, Polygon()).buffer(.3), foot, cls.get(PATH, Polygon()).buffer(.3), cls.get(RAILBED, Polygon()).buffer(1), solid, U([LineString(d["P"]).buffer(d["w"] / 2 + .6) for d in F["decks"] if bx.intersects(Point(d["P"][0])) or bx.intersects(Point(d["P"][-1]))])]); okr = bx.difference(bad); shapely.prepare(bad); badf = shapely.unary_union([bad, R.buffer(.95)]); okf = bx.difference(badf); shapely.prepare(badf)
+    bad = shapely.unary_union([R.buffer(.45), cls.get(ALLEY, Polygon()).buffer(.3), foot, cls.get(PATH, Polygon()).buffer(.3), cls.get(RAILBED, Polygon()).buffer(1), solid, U([LineString(d["P"]).buffer(d["w"] / 2 + .6) for d in F["decks"] if bx.intersects(Point(d["P"][0])) or bx.intersects(Point(d["P"][-1]))])]); okr = bx.difference(bad); shapely.prepare(bad); near_walk = U([s["ground"].buffer(.5) for s in near if s["cls"] in ("footway", "path", "pedestrian", "unknown", "cycleway")]); badk = shapely.unary_union([R.buffer(.35), cls.get(ALLEY, Polygon()).buffer(.2), near_walk, solid]); okk = bx.difference(badk); shapely.prepare(badk); badf = shapely.unary_union([bad, R.buffer(.95)]); okf = bx.difference(badf); shapely.prepare(badf)
     T = F["trees"]; T = T[(T[:, 0] >= x0) & (T[:, 0] < x1) & (T[:, 1] > y0) & (T[:, 1] <= y1)]; out = []
     for x, y, hh, r, palm in T:
-        q = nudge((x, y), bad, okr, 3.6); stats["tree_seen"] += 1
+        stats["tree_seen"] += 1
+        if any(p.distance(Point(x, y)) < 4 for p in PIERS) or any(F["decks"][i]["poly"].distance(Point(x, y)) < 1 for i in DT_.query(Point(x, y).buffer(1))): stats["tree_on_deck"] += 1; continue      # rides, roofs and lamps on decks read as canopy
+        known = int(palm) & 128; q = nudge((x, y), *((badk, okk, 2.5) if known else (bad, okr, 3.6)))
         if q is None: continue
         stats["tree"] += 1; stats["tree_moved"] += q != (x, y)
         out.append((round((q[0] - x0) * Q), round((y1 - q[1]) * Q), min(255, round(hh * 5)), min(255, round(r * 20)), int(palm)))
     sec["tree"] = np.clip(np.array(out).reshape(-1, 5), 0, 65535).astype(np.uint16); tree_wells(out, cls, near, bx, M)
-    M = np.array(M, np.uint16).reshape(-1, 9); sec["mark"] = M[:, :8]; sec["markc"] = M[:, 8].astype(np.uint8)
+    M = np.array(M, np.uint16).reshape(-1, 9)
+    if len(M): M = M[~steep(x0 + M[:, 0:8:2].mean(1) / Q, y1 - M[:, 1:8:2].mean(1) / Q)]
+    sec["mark"] = M[:, :8]; sec["markc"] = M[:, 8].astype(np.uint8)
     A = F["furn"]; A = A[(A[:, 1] >= x0) & (A[:, 1] < x1) & (A[:, 2] > y0) & (A[:, 2] <= y1)]; out = []; rl_ = [(s["g"], s) for s in near if s["cls"] in CARS]; rt = shapely.STRtree([g for g, _ in rl_]) if rl_ else None
     for k, x, y in A:
-        q = nudge((x, y), badf, okf, 9 if k in (1, 2) else 5)
+        q = nudge((x, y), badf, okf, 9 if k in (1, 2) else 2.5 if k == 14 else 5)
         if q is None: continue
         a = 0.0
         if rt is not None:

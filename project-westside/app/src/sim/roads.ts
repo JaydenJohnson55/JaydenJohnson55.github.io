@@ -41,7 +41,7 @@ export class Seg {
     const v = this.y[i]; if (v === v) return v;
     const g = this.yg[i], br = this.deck[i], s = w.surface(this.x[i], this.z[i], g, br ? 4 : 1.5); if (!s) return NaN; if (s.deck) return this.y[i] = s.y;
     // Terrain can fall away just before a bridge deck starts; hold the road level across that gap.
-    const t = w.terrain(this.x[i], this.z[i])!; return this.y[i] = br && g - t > .8 && g - t < 9 ? g : t;
+    const t = w.terrain(this.x[i], this.z[i])!; return this.y[i] = br && g - t > 2.2 && g - t < 9 ? g : t;
   }
   dirAt(end: boolean) { const i = end ? this.n - 2 : 0, dx = this.x[i + 1] - this.x[i], dz = this.z[i + 1] - this.z[i], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   capAt(s: number) { return this.cap[Math.max(0, Math.min(this.n - 1, Math.floor(s / this.ds)))]; }

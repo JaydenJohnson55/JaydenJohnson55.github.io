@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Shared uniforms, updated once per frame. */
-export const U = { uNight: { value: 0 }, uTime: { value: 0 }, uDetail: { value: 1 } };
+export const U = { uNight: { value: 0 }, uTime: { value: 0 }, uDetail: { value: 1 }, uWet: { value: 0 }, uWindV: { value: new THREE.Vector2(2, 0) } };
 
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -25,7 +25,7 @@ export function groundMaterial(marks = false) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uSurf: { value: surf } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 a; flat varying vec4 vA; varying vec2 vK; varying vec3 vW;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvA=a; vK=a.yz/255.; vW=(modelMatrix*vec4(position,1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vK; varying vec3 vW; uniform float uDetail; uniform sampler2D uSurf; float gBump=0.; float gAlpha=1.;\n${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vK; varying vec3 vW; uniform float uDetail,uWet; uniform sampler2D uSurf; float gBump=0.; float gAlpha=1.;\n${NOISE}
 vec4 tx(vec2 p){ return texture2D(uSurf,p); }
 float line(float d,float w){ float a=fwidth(d)+1e-5; return (1.-smoothstep(w,w+a,abs(d)))*clamp(w*2./a+.15,0.,1.); }
 float joint(float x,float w){ return line(abs(fract(x-.5)-.5),w); }
@@ -93,7 +93,7 @@ vec3 groundColor(float c, vec2 p, float dist){
   if(c>=39.&&c<=47.){ gAlpha*=A; return w; }
   { vec4 g=tx(p*.33); vec3 k=mix(vec3(.31,.295,.27),vec3(.235,.225,.205),smoothstep(.35,.7,big)); return mix(k*(.9+.3*(mid-.5)+.3*(fine-.5)),concrete(p,q,near,3.2,k*1.1),step(.45,vn(floor(p/34.)+.5)))*(1.+(g.b-.5)*.15); }
 }
-vec3 bumpN(vec3 n,float h,vec3 pos){ vec3 sx=dFdx(pos),sy=dFdy(pos); vec3 r1=cross(sy,n),r2=cross(n,sx); float det=dot(sx,r1)*(gl_FrontFacing?1.:-1.); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*n-g); }`).replace('#include <color_fragment>', `#include <color_fragment>\nfloat gD=distance(vW,cameraPosition); diffuseColor.rgb=groundColor(vA.x,vW.xz,gD); diffuseColor.a*=gAlpha; { vec3 V=normalize(cameraPosition-vW); diffuseColor.rgb+=vec3(.030,.034,.040)*pow(1.-clamp(V.y,0.,1.),5.); }`)
+vec3 bumpN(vec3 n,float h,vec3 pos){ vec3 sx=dFdx(pos),sy=dFdy(pos); vec3 r1=cross(sy,n),r2=cross(n,sx); float det=dot(sx,r1)*(gl_FrontFacing?1.:-1.); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*n-g); }`).replace('#include <color_fragment>', `#include <color_fragment>\nfloat gD=distance(vW,cameraPosition); diffuseColor.rgb=groundColor(vA.x,vW.xz,gD); diffuseColor.a*=gAlpha; { vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-clamp(V.y,0.,1.),5.), hard=(vA.x==3.||vA.x==4.||vA.x==8.||vA.x==9.||vA.x==11.||vA.x==15.)?.12:1., pool=uWet*hard*(.55+.6*smoothstep(.5,.7,tx(vW.xz*.03).g)); diffuseColor.rgb*=1.-.42*uWet; diffuseColor.rgb+=vec3(.030,.034,.040)*fr+vec3(.20,.23,.27)*(.05+.95*fr)*pool; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif(gBump!=0.&&gD<30.) normal=bumpN(normal,gBump*1.6,-vViewPosition);`);
   };
   m.customProgramCacheKey = () => 'ground2'; return m;

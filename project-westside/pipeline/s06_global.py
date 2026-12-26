@@ -122,10 +122,13 @@ GOOD = set("""restaurant casual_eatery coffee_shop bar cafe hotel park art_galle
 gym convenience_store pharmacy_and_drug_store fast_food_restaurant books_music_and_video_store smoothie_juice_bar elementary_school beach movie_theater college_university shopping_mall
 music_venue high_school theatre_venue hospital performing_arts_venue library museum sport_court fire_station amusement_park event_venue lounge community_center department_store farmers_market
 government_office toys_and_games_store""".split())
-def places(st):
+def places(st, F):
+    from s07_labels import HOMEADDR, PRIVATE, blocked, hospital_ok
+    homes = [b["g"] for b in F["blds"] if b["sty"] in (0, 8)]; HT = shapely.STRtree(homes)
     a = st["area"]; shapely.prepare(a); out = []; seen = set()
-    for r in load("place", ["names", "basic_category", "confidence", "sources", "operating_status"]):
+    for r in load("place", ["names", "basic_category", "confidence", "sources", "operating_status", "addresses"]):
         c = r["basic_category"]; n = name(r)
+        if not n or PRIVATE.search(n) or HOMEADDR.search((r["addresses"] or [{}])[0].get("freeform") or "") or c == "hospital" and not hospital_ok(n) or blocked(n, c) or len(HT.query(r["g"], predicate="intersects")): continue
         # BrightQuery is a legal-entity registry and can list home addresses, so it is excluded outright.
         if not n or re.search(r"\b(apt|apartment|bdr|bedroom|condo|sublet|airbnb|private home)\b", n, re.I) or c not in GOOD or (r["confidence"] or 0) < .9 or r["operating_status"] == "permanently_closed" or any(s["dataset"] == "BrightQuery" for s in r["sources"]): continue
         if not a.contains(r["g"]) or (n.lower(), c) in seen: continue
@@ -133,7 +136,7 @@ def places(st):
     for t in ("land_use", "infrastructure"):
         for r in load(t, ["names", "class"]):
             n = name(r)
-            if n and a.intersects(r["g"]) and r["class"] in ("park", "pier", "school", "college", "university", "beach", "playground", "dog_park", "golf_course", "bridge", "plaza", "stadium", "theme_park") and (n.lower(), r["class"]) not in seen:
+            if n and a.intersects(r["g"]) and r["class"] in ("park", "pier", "school", "college", "university", "beach", "playground", "dog_park", "golf_course", "bridge", "plaza", "stadium", "theme_park", "cemetery", "railway_station", "subway_station", "transit_station", "station", "airport", "municipal_airport", "marketplace") and (n.lower(), r["class"]) not in seen:
                 seen.add((n.lower(), r["class"])); p = r["g"].representative_point(); x, z = loc(p.x, p.y); out.append([n, r["class"].replace("_", " "), round(x), round(z), 1])
     print(len(out), "places"); dump("places.json.gz", out)
 
@@ -173,7 +176,7 @@ def backdrop():
 
 if __name__ == "__main__":
     F = pickle.load(open(WORK / "features.pkl", "rb")); lat = np.load(WORK / "lattice.npy"); st = study(); T = tiles()
-    nav(F, lat, T); places(st); mp = overview(F, st, T); bd = backdrop(); stats = json.load(open(WORK / "tilestats.json")); sm = st["sm_land"]; mv = MAR_VISTA; cov = []
+    nav(F, lat, T); places(st, F); mp = overview(F, st, T); bd = backdrop(); stats = json.load(open(WORK / "tilestats.json")); sm = st["sm_land"]; mv = MAR_VISTA; cov = []
     wid = Counter()
     for t, size, tri, s, area, relief in stats:
         b = tile_box(*t); d = "Santa Monica" if sm.intersection(b).area > .5 * b.area or (sm.intersects(b) and not mv.intersects(b)) else "Mar Vista" if mv.intersects(b) else "Corridor / margin"

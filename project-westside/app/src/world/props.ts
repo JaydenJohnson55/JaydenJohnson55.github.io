@@ -1,5 +1,6 @@
 /** Instanced vegetation and street furniture. Positions come from data; shapes are original low-poly models. */
 import * as THREE from 'three';
+import { U } from './materials';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type G = THREE.BufferGeometry;
@@ -22,8 +23,28 @@ function palm(n: number, seg: number) {
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + (i % 2) * .2, dr = i % 3 === 0 ? .02 : i % 3 === 1 ? -.05 : -.11, w = .13, c = Math.cos(a), s = Math.sin(a), px = -s * w, pz = c * w, P = [[0, .94, 0], [c * .55 + px, .975 + dr * .4, s * .55 + pz], [c * .55 - px, .975 + dr * .4, s * .55 - pz], [c, .95 + dr, s]]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...P[0], ...P[1], ...P[2], ...P[1], ...P[3], ...P[2], ...P[0], ...P[2], ...P[1], ...P[1], ...P[2], ...P[3]], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(12).fill([c * .3, .95, s * .3]).flat(), 3)); parts.push(tint(g, i % 3 === 2 ? 0x9c9560 : 0x8fae62)); }
   return M(parts);
 }
-export const TREES = [[broadHi(), broadLo()], [palm(15, 6), palm(6, 3)]];
+/** Date and feather palms: stout trunk, dense arching fronds that droop at the tips. */
+function feather(n: number, seg: number) {
+  const parts: G[] = [tint(at(new THREE.CylinderGeometry(.13, .16, .84, seg), 0, .42, 0), 0x7d6a52), tint(at(new THREE.SphereGeometry(.2, seg, 3).scale(1, .22, 1), 0, .85, 0), 0x8a6b3c)];
+  for (let i = 0; i < n; i++) { const a = i * 2.399, up = .16 - .2 * (i / n), c = Math.cos(a), s = Math.sin(a), w = .1, px = -s * w, pz = c * w, y0 = .87, y1 = y0 + up * .85, y2 = y0 + up * .4 - .1, m = .55, A = [0, y0, 0], B = [c * m + px, y1, s * m + pz], C = [c * m - px, y1, s * m - pz], D = [c * 1.05, y2, s * 1.05], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C, ...B, ...D, ...C, ...A, ...C, ...B, ...B, ...C, ...D], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(12).fill([c * .4, .9, s * .4]).flat(), 3)); parts.push(tint(g, i % 4 === 3 ? 0x8f8a55 : 0x86a35c)); }
+  return M(parts);
+}
+const cone = (n: number, seg: number) => M([tint(at(new THREE.CylinderGeometry(.03, .07, .3, 5), 0, .15, 0), 0x5b4a3a), ...Array.from({ length: n }, (_, i) => { const f = i / n, g = new THREE.ConeGeometry(1 - f * .82, .95 / n + .16, seg, 1, false), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const q = 1 + .13 * Math.sin(k * 5.3 + i * 2.1); p.setX(k, p.getX(k) * q); p.setZ(k, p.getZ(k) * q); } return tint(at(g, 0, .16 + f * .84 + (.95 / n) * .35, 0, 0, i * .7), i % 2 ? 0xa5bb8c : 0xb6c99b, .05); })]);
+const limb = (x: number, y: number, z: number, y0 = .36, r = .03) => { const d = new THREE.Vector3(x, y - y0, z), l = d.length(), g = new THREE.CylinderGeometry(r * .55, r, l, 4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return tint(at(g, x / 2, y0 + (y - y0) / 2, z / 2), 0x66564a); };
+const umbrella = (hi: boolean) => { const b: [number, number, number, number][] = hi ? [[0, .87, 0, .62], [.5, .82, .16, .46], [-.46, .84, .22, .48], [.05, .8, -.52, .46]] : [[0, .85, 0, .95]]; return M([tint(at(new THREE.CylinderGeometry(.035, .06, .74, 5), 0, .37, 0), 0x6d5140), ...(hi ? b.slice(1).map(q => limb(q[0], q[1] - .04, q[2], .55)) : []), ...b.map(([x, y, z, r], i) => tint(blob(hi ? 1 : 0, r, .11, x, y, z, i + 4), 0xaebf90, .06))]); };
+const column = (hi: boolean) => M([tint(at(new THREE.CylinderGeometry(.05, .07, .3, 5), 0, .15, 0), 0x6a5a4a), tint(blob(hi ? 2 : 0, .92, .42, 0, .57, 0, 6), 0xb3c795, .06), ...(hi ? [tint(blob(1, .6, .22, .2, .36, .12, 7), 0xa6bb88, .06), tint(blob(1, .5, .2, -.14, .8, -.06, 8), 0xbed1a0, .06)] : [])]);
+/** Jacaranda, sycamore, eucalyptus: visible branches holding separate clumps. */
+const open = (hi: boolean) => { const b: [number, number, number, number, number][] = hi ? [[.02, .86, 0, .5, .15], [.55, .72, .2, .42, .14], [-.5, .74, .3, .42, .14], [-.22, .68, -.55, .44, .14], [.36, .64, -.44, .38, .12]] : [[0, .78, 0, .9, .22]]; return M([tint(at(new THREE.CylinderGeometry(.045, .075, .42, 6), 0, .21, 0), 0x8b7f70), ...(hi ? b.map(q => limb(q[0] * .85, q[1] - .03, q[2] * .85, .34, .035)) : [tint(at(new THREE.CylinderGeometry(.03, .045, .35, 3), 0, .55, 0), 0x8b7f70)]), ...b.map(([x, y, z, r, v], i) => tint(blob(hi ? 1 : 0, r, v, x, y, z, i + 9), i % 2 ? 0xb9cb98 : 0xaabf88, .07))]); };
+/** Indexed by shape (bits 1-3 of the tree kind): [close, far]. */
+export const TREES = [[broadHi(), broadLo()], [palm(17, 7), palm(6, 3)], [feather(34, 8), feather(9, 4)], [cone(7, 9), cone(3, 5)], [umbrella(true), umbrella(false)], [column(true), column(false)], [open(true), open(false)]];
+/** Foliage colours (bits 4-6): green, dark, grey-green, jacaranda, purple leaf, pink bloom, olive. */
+export const LEAF = [[0x9db37a, 0x8aa870, 0xb0bd80, 0x93a97f], [0x6f8a5e, 0x64805a, 0x7a9166], [0x9fae98, 0xa9b69f, 0x93a592], [0xa58fc0, 0x9c8fb0, 0x97a583], [0x7d4a55, 0x8a5560], [0xc78fa0, 0xa7b083, 0xbf8496], [0x97a068, 0x8b9660]].map(l => l.map(h => new THREE.Color(h).multiplyScalar(1.1)));
 export const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** Crowns lean and sway with the wind; trunks stay put. */
+treeMat.onBeforeCompile = s => { Object.assign(s.uniforms, { uTime: U.uTime, uWindV: U.uWindV }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWindV;').replace('#include <project_vertex>', `#ifdef USE_INSTANCING
+{ float w=length(uWindV), k=smoothstep(.3,1.,position.y), ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17; vec2 d=(uWindV/(w+.01))*k*k*min(w,16.)*(.012+.014*sin(uTime*(1.1+w*.05)+ph)+.006*sin(uTime*2.7+ph*3.+position.x*4.)); transformed.xz+=(inverse(mat3(instanceMatrix))*vec3(d.x,0.,d.y)).xz; }
+#endif
+#include <project_vertex>`); };
 export const propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const lampMat = new THREE.MeshBasicMaterial({ color: 0xffdca0 });
 
@@ -41,4 +62,5 @@ export const FURNITURE: G[] = [
   box(.5, 1.2, .5, 0, .6, 0, 0x24487e), cyl(.27, .22, .9, 0, 0, 0, 0x4e5a52, 8), M([cyl(.13, .16, .85, 0, 0, 0, 0x7f8a8c, 8), cyl(.2, .14, .12, 0, .85, 0, 0x9aa4a6, 8)]),
   cyl(.08, .09, .95, 0, 0, 0, 0x5b6365, 8), M([cyl(.12, .17, 10.5, 0, 0, 0, 0x5d4937), box(.1, .12, 2.4, 0, 9.8, 0, 0x5d4937), box(.1, .1, 1.8, 0, 9.1, 0, 0x5d4937)]),
   M([cyl(.9, .9, .5, 0, 0, 0, 0x9a948a, 14), cyl(.2, .25, 1, 0, .4, 0, 0x9a948a, 8)]),
+  M([cyl(.03, .03, 1.05, 0, 0, 0, 0x6f777a, 6), box(.13, .3, .18, 0, 1.2, 0, 0x41505a), cyl(.09, .09, .1, 0, 1.33, 0, 0x41505a, 8), box(.02, .1, .1, .07, 1.25, 0, 0xb9c6c8)]),
 ];

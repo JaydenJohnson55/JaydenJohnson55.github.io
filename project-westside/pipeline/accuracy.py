@@ -55,7 +55,7 @@ for t in T:
 te = np.array(te); S = np.array(shifts); m = np.hypot(S[:, 0], S[:, 1])
 R["terrain_vs_raw_lidar_on_streets_m"] = dict(samples=len(te), median=q(te, 50)[0], abs_p50_p90_p95=q(np.abs(te), 50, 90, 95), note="lowest raw lidar return near the point; parked cars and bridges create outliers")
 R["footprint_vs_lidar_offset_m"] = dict(samples=len(S), median_abs=q(m, 50)[0], p90=q(m, 90)[0], mean_dx_dy=[round(float(S[:, 0].mean()), 2), round(float(S[:, 1].mean()), 2)], median_iou=q(S[:, 2], 50)[0], note="shift that best aligns an isolated OSM footprint with lidar; search window +/-4 m, 0.5 m step")
-R["height_vs_osm_m"] = dict(samples=len(bh), p10_p25_p50_p75_p90=q(bh, 10, 25, 50, 75, 90))
+R["height_vs_osm_m"] = dict(samples=len(bh), p10_p25_p50_p75_p90=q(bh, 10, 25, 50, 75, 90), median_abs=q(np.abs(bh), 50)[0], note="ridge height above the lowest ground at the footprint, against the height in OSM/Overture; 0.6 m of buried foundation is subtracted")
 R["buildings"] = dict(total=tot, lidar_heights=tot - est, estimated_heights=est, share_measured=round(1 - est / tot, 4))
 # 5. FAA-surveyed runway ends (KSMO 3/21, airnav.com, data effective 2025-11-27): independent of OSM, Overture and the lidar.
 from s04_prepare import terrain_y

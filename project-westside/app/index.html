@@ -14,12 +14,15 @@
   <form id="search" role="search"><input id="q" type="search" placeholder="Find a street or place" aria-label="Find a street or place" autocomplete="off"><ul id="hits" hidden></ul></form>
   <div id="guide" hidden><div><strong></strong><span></span></div><button id="auto">Ride it for me</button><button id="endroute">End route</button></div>
   <div id="dash"><div id="speed"><output>0</output><span>mph</span></div><div id="keys"><button data-act="mode" title="Switch between walking, cycling and driving (E)">Drive car</button><button data-act="view">First person</button><button data-act="reset">Reset</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
+  <p id="now" aria-label="Time and weather in Santa Monica"></p>
   <div id="mini"><canvas width="400" height="400"></canvas><i id="north">N</i><button data-act="map">Open map</button></div>
   <section id="settings" hidden aria-label="Settings">
     <h2>Settings</h2>
     <label>Graphics<select id="gfx"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+    <label class="row"><input id="livetime" type="checkbox"> Live Santa Monica time</label>
     <label>Time of day<output id="hourv"></output><input id="hour" type="range" min="0" max="24" step="0.25"></label>
     <label class="row"><input id="flow" type="checkbox"> Let time pass</label>
+    <label>Weather<select id="wx"><option value="live">Live</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="fog">Fog</option><option value="rain">Rain</option></select></label>
     <label>Traffic and pedestrians<input id="life" type="range" min="0" max="1" step="0.1"></label>
     <label class="row"><input id="names" type="checkbox"> Show names on buildings</label>
     <label class="row"><input id="metric" type="checkbox"> Use km/h</label>
