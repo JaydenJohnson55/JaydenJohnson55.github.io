@@ -25,7 +25,7 @@ function palm(n: number, seg: number) {
 }
 /** Date and feather palms: stout trunk, dense arching fronds that droop at the tips. */
 function feather(n: number, seg: number) {
-  const parts: G[] = [tint(at(new THREE.CylinderGeometry(.13, .16, .84, seg), 0, .42, 0), 0x7d6a52), tint(at(new THREE.SphereGeometry(.2, seg, 3).scale(1, .22, 1), 0, .85, 0), 0x8a6b3c)];
+  const parts: G[] = [tint(at(new THREE.CylinderGeometry(.085, .11, .84, seg), 0, .42, 0), 0x7d6a52), tint(at(new THREE.SphereGeometry(.15, seg, 3).scale(1, .22, 1), 0, .85, 0), 0x8a6b3c)];
   for (let i = 0; i < n; i++) { const a = i * 2.399, up = .16 - .2 * (i / n), c = Math.cos(a), s = Math.sin(a), w = .1, px = -s * w, pz = c * w, y0 = .87, y1 = y0 + up * .85, y2 = y0 + up * .4 - .1, m = .55, A = [0, y0, 0], B = [c * m + px, y1, s * m + pz], C = [c * m - px, y1, s * m - pz], D = [c * 1.05, y2, s * 1.05], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C, ...B, ...D, ...C, ...A, ...C, ...B, ...B, ...C, ...D], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(12).fill([c * .4, .9, s * .4]).flat(), 3)); parts.push(tint(g, i % 4 === 3 ? 0x8f8a55 : 0x86a35c)); }
   return M(parts);
 }

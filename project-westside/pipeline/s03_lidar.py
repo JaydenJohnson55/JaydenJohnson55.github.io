@@ -37,7 +37,7 @@ def worker(keys):
     return top, low, mult, cnt, nb, n
 
 if __name__ == "__main__":
-    t0 = time.time(); info = json.loads(requests.get(BASE + "ept.json").text); b = info["bounds"]; span = b[3] - b[0]
+    t0 = time.time(); info = json.loads(requests.get(BASE + "ept.json", timeout=60).text); b = info["bounds"]; span = b[3] - b[0]
     to = Transformer.from_crs(CRS, 3857, always_xy=True)
     cx, cy = to.transform([X0, X1, X0, X1], [Y0, Y0, Y1, Y1]); bx = (min(cx), min(cy), max(cx), max(cy))
     # Only fetch octree nodes that overlap a study tile (checked on a 256 m index in EPSG:3857).
@@ -50,7 +50,7 @@ if __name__ == "__main__":
         return bool(np.any((x0 < c[0]) & (x0 + s > a[0]) & (y0 < c[1]) & (y0 + s > a[1])))
     keys = {}; todo = ["0-0-0-0"]
     while todo:
-        with ThreadPoolExecutor(24) as ex: pages = list(ex.map(lambda k: requests.get(BASE + f"ept-hierarchy/{k}.json").json(), todo))
+        with ThreadPoolExecutor(24) as ex: pages = list(ex.map(lambda k: requests.get(BASE + f"ept-hierarchy/{k}.json", timeout=60).json(), todo))
         todo = []
         for p in pages:
             for k, v in p.items():

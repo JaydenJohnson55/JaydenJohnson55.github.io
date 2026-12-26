@@ -1,0 +1,28 @@
+# Security
+
+A static site: no server code, accounts, cookies, forms or keys. Settings are kept in the visitor's own browser.
+
+## Strix scan: NOT RUN
+
+The owner asked for [Strix](https://github.com/usestrix/strix) on every app. On 2026-12-26 Strix 1.8.1 was installed, but the scan did not start: no AI provider key was supplied. To run it from the repository root, with Docker running:
+
+```sh
+export STRIX_LLM=... LLM_API_KEY=... STRIX_TELEMETRY=0
+strix -n -m standard --max-budget 5 -t ./project-westside/app/src -t http://host.docker.internal:5300/westside/
+```
+
+## Checks that were run, 2026-12-26
+
+| Check | Result |
+|---|---|
+| `npm audit` | 0 known vulnerabilities |
+| detect-secrets | None found |
+| Bandit on the Python pipeline | No exploitable issue. It flagged pickle files, which the pipeline writes and reads itself, one MD5 used only to vary building looks, and missing timeouts. |
+| Manual review of page inputs | Link settings are limited to allowed values. Shop names, search text and weather reports are inserted as text, never as HTML. |
+| Browser test | Script placed in search, building names and weather text does not run. A request to another site is blocked by the page's policy. |
+| Semgrep | Not run. Its rules could not be downloaded. |
+
+## Protections
+
+- The production pages carry a Content Security Policy: own files only, plus `api.weather.gov`.
+- The weather request sends no cookies and no referrer. The National Weather Service sees the visitor's IP address, as any site would.

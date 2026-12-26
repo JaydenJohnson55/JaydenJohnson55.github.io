@@ -9,6 +9,8 @@
 | OpenStreetMap planet file | planet-261221 | Lane, bicycle and crossing tags not kept by Overture | ODbL 1.0 | Mapped |
 | USGS 3DEP lidar, CA_LosAngeles_1_B23 | 2023 collection | Building heights, roofs, trees, bridge decks | Public domain | Measured |
 | USGS 3DEP 1 m DEM, CA_LosAngeles_B23 | 2023 collection | Ground | Public domain | Measured |
+| City of Santa Monica GIS, gis.santamonica.gov | retrieved 2026-12-26 | Tree positions and species, signal poles, parking meters. Bike network and city limits as checks only. | Public city data. The server states no licence terms. | Surveyed by the city |
+| National Weather Service, KSMO and KLAX | live | Sky, wind, fog, rain, temperature | Public domain | Measured |
 | FAA runway data through airnav.com | effective 2025-11-27 | Independent accuracy check only | US government facts | Surveyed |
 | Overpass typeface | npm @fontsource/overpass 6 | Interface and signs | SIL OFL 1.1 | |
 | Three.js, earcut | see package-lock.json | Runtime | MIT, ISC | |
@@ -28,6 +30,6 @@
 
 The Los Angeles County address layer in Overture is marked proprietary, so it was removed. Building addresses come from the business listings.
 
-## Not used yet
+## Not used
 
-The Santa Monica open data portal, the city tree inventory, the city bike network service and LA GeoHub could not be reached from the build machine. Bike lanes come from OpenStreetMap, trees from lidar, and the Mar Vista edge is traced along its bounding streets.
+The city's open data portal refuses automated visits, so its public GIS server was used instead. The LA City neighborhood council layer sits on a server the build machine could not reach, so the Mar Vista edge is traced along its bounding streets.

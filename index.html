@@ -116,11 +116,12 @@ footer { margin-top: 56px; font-size: 14px; color: var(--soft); }
     <div class="intro">
       <p>Hey, I'm Jayden. By day, I'm an AI Training Fellow at Handshake AI, poking holes in AI models so they get things right, and an AI Document Intelligence extern with Pfizer (through Extern), using OCR, LLMs, and RAG in Python to pull data out of documents automatically. The rest of the time goes into building AI tools for problems I actually run into.</p>
       <p>First-generation college student. Former NAIA scholarship basketball player at Dakota State, now a youth coach in Santa Monica. Next stop is a four-year school in Fall 2027, on a path that runs from data analytics to machine learning and, eventually, quant finance.</p>
-      <p>Below are my projects, <b>each built with a lot of help from AI</b>, mainly Claude, which helped write and debug the code. Every write-up covers how the project works and what broke along the way. The first seven run, have tests, and work offline in demo mode, with code on GitHub. The last three are newer projects from fall 2026, including a prediction-market trading bot that was my first real finance project.</p>
+      <p>Below are my projects, <b>each built with a lot of help from AI</b>, mainly Claude, which helped write and debug the code. Every write-up covers how the project works and what broke along the way. Project Westside runs in your browser. The next seven run, have tests, and work offline in demo mode, with code on GitHub. The last three are newer projects from fall 2026, including a prediction-market trading bot that was my first real finance project.</p>
     </div>
   </header>
 
   <ul class="index" aria-label="Projects">
+    <li><a href="#westside">Project Westside</a><span class="when">TypeScript · Three.js · Python · lidar</span><span class="what">All of Santa Monica and Mar Vista at true scale in a browser. Walk, bike or drive it, with live local weather.</span></li>
     <li><a href="#coachbot">AI Coaching Chatbot</a><span class="when">Python · Claude API · Flask</span><span class="what">Answers players' questions in a coach's speaking and coaching style. Built first at Scottsdale Basketball.</span></li>
     <li><a href="#vision">Vision Production Inspection</a><span class="when">Python · OpenCV</span><span class="what">Counts parts in production photos and rejects the defective ones in about 50 ms per photo.</span></li>
     <li><a href="#crm">CRM to ERP Sync</a><span class="when">Python · SQL · SQLite</span><span class="what">Cleans messy sales exports and loads every closed deal into a finance database exactly once.</span></li>
@@ -136,6 +137,39 @@ footer { margin-top: 56px; font-size: 14px; color: var(--soft); }
   <div class="now">
     <p><b>Right now:</b> the Pfizer AI document externship, Calculus I, getting ready for the Break Through Tech AI Program (Winter/Spring 2027), and applications for summer 2027 data and AI internships.</p>
   </div>
+
+  <hr>
+
+  <!-- ================= WESTSIDE ================= -->
+  <article id="westside">
+    <h2>Project Westside</h2>
+    <div class="meta"><span>Winter 2026</span><span>Personal project</span><span>91 tests</span><span>Built with AI help</span></div>
+
+    <p>A 1:1 model of Santa Monica and Mar Vista that runs in a browser. One unit is one meter, and nothing is stretched to make it easier. You can walk, ride or drive every mapped street, search for a place and have it take you there, and the sun and weather follow the real Santa Monica.</p>
+    <p><a href="westside/">Open Project Westside</a>. It works best on a computer.</p>
+
+    <figure>
+      <img src="project-westside/docs/images/city-hall.jpg" alt="A cyclist facing Santa Monica City Hall in the model" loading="lazy">
+      <figcaption>City Hall. The footprint and height are measured. The windows and trim are a best guess.</figcaption>
+    </figure>
+
+    <h3>How it works</h3>
+    <ul>
+      <li><b>The city comes from open data.</b> Streets and 43,806 building footprints come from OpenStreetMap through Overture Maps. Ground, roofs and heights come from US Geological Survey aerial lidar. About 34,000 trees come from the city's own inventory, with their species.</li>
+      <li><b>It streams.</b> The map is cut into 560 tiles that load around you, so you can start moving in seconds.</li>
+      <li><b>Robots test it.</b> Walkers, cyclists and drivers use the same physics as the player and cover every legal street and path. Bikes finish 17,424 of 17,430 segments.</li>
+    </ul>
+
+    <h3>What broke, and what I changed</h3>
+    <ul>
+      <li><b>Bridges.</b> Aerial scans can't see the road under a bridge, so test riders fell through or got stuck. The fix rebuilds bridge decks from the raw scan and grades the road underneath.</li>
+      <li><b>Privacy.</b> An independent review found home businesses and health providers in the public listings. They're filtered out now, and homes never show an address.</li>
+    </ul>
+
+    <h3>How accurate it is</h3>
+    <p>Both ends of the airport runway land within 2.7 m of the FAA survey, and 99.5% of the city's official bike lanes are there. Windows, colors and shop interiors are made up, and <a href="westside/about.html">the app says exactly what is measured and what isn't</a>.</p>
+    <p class="stack">TypeScript, Three.js, Python, lidar, OpenStreetMap, National Weather Service. <a href="https://github.com/JaydenJohnson55/JaydenJohnson55.github.io/tree/main/project-westside">Code</a></p>
+  </article>
 
   <hr>
 

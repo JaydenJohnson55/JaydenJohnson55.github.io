@@ -110,7 +110,7 @@ def worker(args):
 
 if __name__ == "__main__":
     t = time.time()
-    size = int(requests.head(URL + KEY).headers["Content-Length"])
+    size = int(requests.head(URL + KEY, timeout=60).headers["Content-Length"])
     ids = [int(r[0]) for r in duckdb.sql(f"""select distinct regexp_extract(s.record_id,'^w([0-9]+)',1) from
         (select unnest(sources) s, class, subclass, subtype from '{RAW}/segment.parquet')
         where subtype='road' and s.record_id like 'w%' and class not in ('footway','steps','unknown') and coalesce(subclass,'')<>'parking_aisle'""").fetchall()]

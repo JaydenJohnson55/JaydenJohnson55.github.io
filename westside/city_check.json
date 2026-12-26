@@ -1,0 +1,1 @@
+{"boundary": {"city_km2": 22.03, "ours_km2": 22.03, "mismatch_km2": 0.11}, "bike": {"lanes": {"points": 3509, "share": 0.995}, "protected": {"points": 297, "share": 0.997}, "paths": {"points": 607, "share": 0.98}}, "trees": {"total": 120979, "species_known": 33997}}

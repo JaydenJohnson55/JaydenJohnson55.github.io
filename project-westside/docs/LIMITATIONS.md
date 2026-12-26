@@ -11,15 +11,17 @@ Street centerlines, building footprints, ground height, tree positions and about
 - Business listings can be out of date. Sign position, lettering and color are invented.
 - Turn arrows follow OpenStreetMap lane tags. Cracks, patches, manholes, tree wells and parking stripes are invented.
 - Roads under bridges are graded in a straight line, because lidar cannot see them.
-- Tree species are unknown. Trees are drawn as broadleaf or palm by shape.
+- About 34,000 Santa Monica trees have a surveyed species, drawn as one of seven general shapes. All others, including Mar Vista's, are drawn as broadleaf or palm by their lidar outline.
 - Lifeguard towers, except Tower 26, and most promenade furniture are placed by eye.
 - Mar Vista has no official boundary here. It is traced along its bounding streets.
 
 ## Missing
 - Building interiors, parking structure ramps and tunnels cannot be entered. Paths through them are excluded from tests and counted.
-- The city tree inventory, bike network service and LA GeoHub were unreachable during the build.
 - Traffic signals do not light up in step with the simulated traffic.
 - There is no collision between the player and simulated cars or people.
 
 ## Scale
 UTM zone 11N shortens distances here by about 0.02%, or 20 cm per kilometer.
+
+## Weather
+Live weather comes from one airport station and can be up to three hours old. Cloud shapes, puddles and rain are generated. Nothing here reads a visitor's own weather app.

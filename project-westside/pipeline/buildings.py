@@ -295,7 +295,7 @@ def buildings(low, d1, st, segs):
     for (r, _), (base, parts, hs, g) in zip(keep, res):
         h = max(p[1] + p[2] for p in parts) - base; src[hs] += 1
         if hs == "lidar" and r["height"]: diff.append(h - r["height"])
-        sd = int(hashlib.md5(r["id"].encode()).hexdigest()[:4], 16)
+        sd = int(hashlib.md5(r["id"].encode(), usedforsecurity=False).hexdigest()[:4], 16)
         roofonly = r["class"] in ("roof", "carport")
         out.append(dict(id=r["id"], name=name(r) or "", g=g, base=base, parts=parts, hsrc=hs, sty=STY[style(r, g.area, h, len(com.query(g.representative_point(), predicate="within")) > 0)], seed=attributes(r, sd), open=roofonly, under=len(deckline.query(g, predicate="intersects")) > 0))
     print(len(out), "buildings", dict(src), "lidar-minus-OSM height median/IQR", np.round(np.percentile(diff, [25, 50, 75]), 2) if diff else None, flush=True)

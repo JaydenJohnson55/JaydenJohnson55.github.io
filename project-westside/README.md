@@ -2,8 +2,10 @@
 
 A 1:1 model of Santa Monica and Mar Vista that you can walk, ride or drive through in a browser. Streets, footprints, hills and building heights come from open map data and aerial lidar. One unit is one meter.
 
+![City Hall](docs/images/city-hall.jpg)
+
 - Play: `https://jaydenjohnson55.github.io/westside/` (after it is published to `main`)
-- [Architecture](docs/ARCHITECTURE.md) · [Data sources and licenses](docs/DATA_SOURCES.md) · [Limitations](docs/LIMITATIONS.md) · [Dashboard, tests and backlog](docs/DASHBOARD.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Data sources and licenses](docs/DATA_SOURCES.md) · [Limitations](docs/LIMITATIONS.md) · [Dashboard, tests and backlog](docs/DASHBOARD.md) · [Security](docs/SECURITY.md) · [Write-up](docs/WRITEUP.md)
 
 ## Run it
 
@@ -41,3 +43,5 @@ sh run_all.sh
 ## Controls
 
 W A S D or arrows to move, Shift to sprint, Space to brake, E to change how you travel, V for the view, M for the map, L for names, R to reset. Click a building to identify it.
+
+Time and weather follow Santa Monica live. Choose your own in Settings.

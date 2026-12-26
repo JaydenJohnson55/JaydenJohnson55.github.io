@@ -1,0 +1,66 @@
+{
+ "scale": {
+  "samples": 1500,
+  "world_over_geodesic_median": 0.999828,
+  "p5_p95": [
+   0.999813,
+   0.999837
+  ],
+  "abs_error_m_median_p95": [
+   0.013,
+   0.046
+  ],
+  "note": "UTM grid scale is about 0.99982 here, so 1 game metre is 1.0002 real metres"
+ },
+ "terrain_vs_raw_lidar_on_streets_m": {
+  "samples": 2219,
+  "median": 0.005,
+  "abs_p50_p90_p95": [
+   0.012,
+   0.039,
+   0.059
+  ],
+  "note": "lowest raw lidar return near the point; parked cars and bridges create outliers"
+ },
+ "footprint_vs_lidar_offset_m": {
+  "samples": 69,
+  "median_abs": 1.118,
+  "p90": 2.074,
+  "mean_dx_dy": [
+   0.64,
+   -0.78
+  ],
+  "median_iou": 0.733,
+  "note": "shift that best aligns an isolated OSM footprint with lidar; search window +/-4 m, 0.5 m step"
+ },
+ "height_vs_osm_m": {
+  "samples": 1476,
+  "p10_p25_p50_p75_p90": [
+   -1.405,
+   -0.883,
+   -0.43,
+   0.15,
+   1.28
+  ],
+  "median_abs": 0.68,
+  "note": "ridge height above the lowest ground at the footprint, against the height in OSM/Overture; 0.6 m of buried foundation is subtracted"
+ },
+ "buildings": {
+  "total": 43806,
+  "lidar_heights": 41835,
+  "estimated_heights": 1971,
+  "share_measured": 0.955
+ },
+ "faa_runway_ends": [
+  {
+   "runway": "3",
+   "horizontal_error_m": 2.66,
+   "height_error_m": 0.01
+  },
+  {
+   "runway": "21",
+   "horizontal_error_m": 2.53,
+   "height_error_m": 0.02
+  }
+ ]
+}
