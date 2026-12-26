@@ -104,7 +104,7 @@ def page(i, p):
     a, b = P[i - 1], P[(i + 1) % len(P)]; body = (ROOT / "site/projects" / f'{p["id"]}.html').read_text(); hero = pic(p, "../", False) if p["id"] == "westside" else ""
     stack = re.search(r'\s*<p class="stack">(.*?)</p>', body, re.S)
     if stack: body = body.replace(stack.group(0), "")
-    facts = [("When", E(p["when"])), ("Made with", stack.group(1).strip() if stack else E(p["tech"]))] + ([("Automated tests", str(p["tests"]))] if p.get("tests") else []) + [("AI", "Built with AI help")]
+    facts = [("When", E(p["when"])), ("Made with", stack.group(1).strip() if stack else E(p["tech"]))] + ([("Automated tests", str(p["tests"]))] if p.get("tests") else [])
     return head(f'{p["t"]} by Jayden Johnson', p["d"], "../", f'projects/{p["id"]}.html') + f'''<body class="project">
 {nav("../")}<main id="main"><header class="title"><div><h1>{E(p["t"])}</h1><p class="lead">{E(p["d"])}</p>{links(p, "../", True) if p.get("open") or p.get("code") else ""}</div></header>
 {f'<figure class="wide">{hero}</figure>' if hero else ""}<div class="read"><dl class="facts">{"".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in facts)}</dl>
