@@ -24,7 +24,7 @@ strix -n -m standard --max-budget 5 -t ./project-westside/app/src -t http://host
 
 ## Owner decision
 
-On 2026-12-26 the owner approved publishing without the Strix scan. It should be run once a key is available.
+On 2026-12-26 the owner approved publishing without the Strix scan. It should be run once a key is available. The same day the owner approved publishing the redesigned portfolio pages without it.
 
 ## Protections
 
