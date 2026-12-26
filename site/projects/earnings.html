@@ -1,0 +1,33 @@
+<p>An earnings call is an hour of executives talking, and the useful parts are buried: did they raise guidance, what risks did they bring up, and did they sound as confident answering analysts' questions as they did reading the script? This tool reads a transcript and pulls those out in seconds.</p>
+
+<h3>How it works</h3>
+<ol>
+  <li><b>Splits the call</b> into prepared remarks and Q&amp;A, and knows who's speaking, so analyst questions never get mistaken for company statements.</li>
+  <li><b>Finds forward guidance</b>: every forward-looking sentence with a number in it, tagged as raised, lowered or held.</li>
+  <li><b>Scores tone with finance-specific word lists.</b> General sentiment tools think "tax liability" is bad news. These lists are built for finance, and it also measures hedging ("may," "could," "approximately").</li>
+  <li><b>Groups the risks</b> management raised (demand, supply chain, margins, inflation, FX, regulation) and lists what analysts pushed on.</li>
+  <li><b>Compares quarters</b>: tone change, guidance changes, and which risks appeared or disappeared. Output is text, JSON, or a one-page HTML dashboard. An optional Claude mode writes the summary.</li>
+</ol>
+
+<pre><span class="c">$ python cli.py northwind_q3_2026.txt --compare northwind_q2_2026.txt</span>
+Northwind Outdoor Co. Q3 2026: overall tone positive (+0.56).
+3 guidance statements (1 raised, 0 lowered).
+  Prepared remarks  tone +1.00   Q&amp;A tone -0.33
+  [up] ...we are raising our full-year revenue guidance to between
+   $1.78 billion and $1.81 billion.
+Vs last quarter: tone +0.84, guidance raised, tariff and supply
+chain risks no longer mentioned.</pre>
+
+<h3>What broke</h3>
+<ul>
+  <li>An analyst asking "You raised guidance. What could take you below the range?" got counted as the <i>company</i> raising guidance. The fix was making the tool speaker-aware.</li>
+  <li>"Wage inflation is a cost we are watching" slipped past the risk finder. I widened the triggers and added a test for it.</li>
+</ul>
+<p>The sample transcripts are a fictional company I wrote, so nothing is copied from a real call.</p>
+<h3>Thinking like an attacker</h3>
+<ul>
+  <li>A long run of digits in a transcript took 29 seconds to scan. It takes a fraction of a second now.</li>
+  <li>If the AI replies in the wrong shape, the tool ignores it and uses the offline summary instead of crashing.</li>
+  <li>The HTML report blocks all scripts, so a booby-trapped transcript stays plain text.</li>
+</ul>
+<p class="stack">Python, regex NLP, finance sentiment lexicon, Claude API (optional), pytest</p>

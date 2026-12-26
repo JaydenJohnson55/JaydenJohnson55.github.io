@@ -1,0 +1,57 @@
+<p>Checking parts by eye is slow, and tired eyes miss things. This project grew out of my AI vision work on speeding up production, and it starts with a simple question: how far can plain computer vision go before you need a big AI model?</p>
+<p>The demo inspects metal washers on a tray. Every part gets counted, and three defects get rejected: a missing center hole, an undersized part, and a chipped edge.</p>
+
+<figure>
+  <img loading="lazy" src="../assets/img/vision-output.jpg" width="960" height="720" alt="Tray photo with 12 washers. Nine are circled in green as passing. One small washer is circled orange and labeled undersized, and two washers with notches in the edge are circled purple and labeled chipped.">
+  <figcaption>Pipeline output: green passed, orange is undersized, purple is chipped. About 47 ms per photo.</figcaption>
+</figure>
+
+<h3>How it works</h3>
+<ol>
+  <li>Turn the photo gray, blur it slightly, and split bright metal from the dark tray with an automatic threshold (Otsu's method).</li>
+  <li>Trace the outline of every part, plus any hole inside it.</li>
+  <li>Measure each part: its size, how round it is, and whether it has a hole.</li>
+  <li>Compare each part to the typical part on that tray. Because sizes are relative, moving the camera closer or farther doesn't break anything.</li>
+</ol>
+
+<h3>What broke, and what I changed</h3>
+<p>The first version scored 100% on every test. That was the red flag: the sample photos were too easy. Harder ones came next, with dim parts, glare on the tray, more camera noise, and chips as small as a fifth of the radius.</p>
+<p>That exposed the real problem. Chips were being found by comparing each part's area to its "shrink-wrapped" outline, and a small chip barely changes that. <mark>Only 14 of 39 chipped parts got caught.</mark></p>
+<p>The fix: measure the distance from each part's center to every point on its edge. A round washer gives the same distance all the way around, and a chip shows up as a dip. All 39 caught.</p>
+
+<pre><span class="c"># inspector/detect.py: a chip shows up as a dip in the edge</span>
+dists = np.hypot(pts[:, 0] - mx, pts[:, 1] - my)
+edge_ratio = dists.min() / np.median(dists)   <span class="c"># ~0.98 round, ~0.65-0.83 chipped</span></pre>
+
+<p>Picking the cutoff meant sweeping it from 0.80 to 0.99 and charting chips caught against good parts wrongly rejected. Every good part scored 0.982 or higher; every chip scored 0.826 or lower. Anything in between works, so the setting sits at 0.90, right in the middle, leaving room for messier real photos.</p>
+
+<figure>
+  <img loading="lazy" src="../assets/img/vision-threshold.jpg" width="1200" height="540" alt="Line chart of recall and precision against the chip threshold from 0.80 to 0.99. Both are 100 percent across a shaded safe range from about 0.83 to 0.98. Recall drops below 0.83 and precision falls to 13 percent at 0.99. A line marks the chosen value of 0.90.">
+  <figcaption>The shaded band is every setting that separates all chips from all good parts.</figcaption>
+</figure>
+
+<p>Then a test caught a bug nobody would think to look for: a photo of an empty tray came back as one giant "part" with no hole. The automatic threshold always picks a cutoff, even when there's nothing there. Now the pipeline checks that parts are clearly brighter than the tray before trusting it.</p>
+
+<h3>Results</h3>
+<div class="tbl">
+  <table>
+    <tbody>
+      <tr><td>Parts checked (40 photos)</td><td class="n">408</td></tr>
+      <tr><td>Parts found</td><td class="n">408 of 408</td></tr>
+      <tr><td>Defects caught</td><td class="n">112 of 112</td></tr>
+      <tr><td>Good parts wrongly rejected</td><td class="n">0</td></tr>
+      <tr><td>Time per photo</td><td class="n">~47 ms</td></tr>
+      <tr><td>Same thing by hand (3 s per part)</td><td class="n">~20 min</td></tr>
+    </tbody>
+  </table>
+</div>
+<p><b>The limits, plainly:</b> the photos are computer-generated so accuracy can be measured exactly, and the tests also run on 15 fresh photos the detector never saw during tuning. Real factory photos would need the cutoffs re-tuned, and parts touching each other would need more work.</p>
+<p>There's also an optional AI second opinion. Only rejected parts get cropped and sent to Claude's vision model to confirm, so the expensive model looks at a handful of parts instead of hundreds.</p>
+
+<h3>What I'd do next</h3>
+<ul>
+  <li>Re-tune on real labeled photos from a production line.</li>
+  <li>Separate parts that touch each other.</li>
+  <li>Run it on a live camera feed and track reject rates by shift.</li>
+</ul>
+<p class="stack">Python, OpenCV, NumPy, matplotlib, Claude vision, pytest</p>

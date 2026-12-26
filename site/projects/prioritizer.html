@@ -1,0 +1,27 @@
+<p>Most companies don't need "more AI." They need to know which AI project to do first. This tool takes notes from stakeholder interviews ("what eats your time?"), turns each pain point into a candidate use case, and ranks them the way a consultant would.</p>
+
+<figure>
+  <img loading="lazy" src="../assets/img/prioritizer-chart.jpg" width="1000" height="785" alt="Scatter chart of 10 AI use cases plotted by value against ease, split into quick wins, big bets, nice to have and skip for now.">
+  <figcaption>Value vs. ease for the sample company. The numbers match the ranking.</figcaption>
+</figure>
+
+<h3>How it works</h3>
+<ol>
+  <li><b>Estimates the time cost</b> of each pain point ("30 minutes a day" across 14 people is 35 hours a week).</li>
+  <li><b>Matches it to an AI pattern</b>: document extraction, drafting, knowledge search (RAG), triage, data entry automation, scheduling or forecasting.</li>
+  <li><b>Scores it</b> on value in dollars, feasibility, cost and risk with a weighted scorecard.</li>
+  <li><b>Stress-tests the ranking.</b> Every weight moves up and down 20% across 81 scenarios. On the sample, the top 3 holds in 85% of them.</li>
+  <li><b>Writes the deliverables</b>: a ranked CSV, a one-page memo with next steps, and the chart above.</li>
+</ol>
+
+<h3>What broke</h3>
+<ul>
+  <li>The biggest pain point, support tickets sorted "by hand," was missed entirely because that phrase wasn't on the list. Now skipped notes are listed in the memo so nothing disappears silently.</li>
+  <li>One $82K use case squashed every other score to the bottom. Switching dollar values to a log scale spread the field out.</li>
+</ul>
+<h3>Thinking like an attacker</h3>
+<ul>
+  <li>A note that started with <code>=HYPERLINK(</code> became a live formula when someone opened the ranking in Excel. Those cells are plain text now.</li>
+  <li>One crafted line could freeze the tool for several seconds. The text patterns are bounded now, and a test keeps them fast.</li>
+</ul>
+<p class="stack">Python, weighted scoring, sensitivity analysis, matplotlib, Claude API (optional), pytest</p>

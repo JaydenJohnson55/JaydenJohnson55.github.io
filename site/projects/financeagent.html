@@ -1,0 +1,27 @@
+<p>Bank apps show you transactions, not answers. This agent lets you ask a bank export questions in plain English, like "What subscriptions do I have?" or "Was I charged twice anywhere?", and it picks the right analysis tool to answer.</p>
+
+<figure>
+  <img loading="lazy" src="../assets/img/finance-spending.jpg" width="1000" height="533" alt="Stacked bar chart of spending by category for August, September and October 2026, with a spike in shopping in September.">
+  <figcaption>Spending by category on the fictional sample data. September's spike is the one-off $490 purchase the agent flags.</figcaption>
+</figure>
+
+<h3>How it works</h3>
+<ul>
+  <li><b>Six tools</b>: spending by category, subscriptions, a 50/30/20 budget check, anomalies, biggest purchases, and a monthly summary.</li>
+  <li><b>Subscription finder</b>: charges that repeat about every month at a steady price. It separates real subscriptions from bills and catches price increases (it caught a Netflix hike on the sample).</li>
+  <li><b>Anomaly check</b>: duplicate charges, plus purchases far above normal for their category.</li>
+  <li><b>Two modes.</b> Offline, a simple router picks the tool. With an API key, Claude uses tool use to decide which tools to call. The model gets totals and the few purchases a tool lists, with names and account numbers masked. It never gets the raw statement.</li>
+</ul>
+
+<h3>What broke</h3>
+<ul>
+  <li>Car insurance and a phone plan showed up as "subscriptions," and the biggest-purchases list was the same insurance bill three times. Recurring bills now get their own list.</li>
+  <li>The outlier check was including the $490 purchase in its own average, which made it look less unusual. Each purchase is now compared to the rest of its category.</li>
+</ul>
+<h3>Thinking like an attacker</h3>
+<ul>
+  <li>A merchant name is text from outside, so it could carry hidden instructions for the AI. The model can now only run the six listed tools, and those names are treated as data.</li>
+  <li>Purchase lists used to send Zelle names and account numbers to the model. Both are masked now, with a test that checks.</li>
+  <li>The project refuses to save a real bank file to GitHub by accident.</li>
+</ul>
+<p class="stack">Python, Claude tool use (optional), statistics, matplotlib, pytest</p>

@@ -1,0 +1,56 @@
+<p>Resume v3. Resume v3 (1). Homework PDFs, game clips, installers run once and forgotten. Every Downloads folder ends up like this, and the goal was an assistant you could just tell "clean this up," the way you'd ask a person.</p>
+<p>Jarvis runs on Claude's tool use. The model decides which tool to call, like "find duplicates" or "organize folder," and the code runs it. The interesting part was safety, because an AI that can move your files can also wreck them.</p>
+
+<h3>The safety rules</h3>
+<ul>
+  <li><b>It can only see one folder.</b> Every path gets checked, so something like <code>../</code> to escape the folder is refused.</li>
+  <li><b>It asks before moving anything.</b> The yes/no prompt comes from the code, not the AI, so the model can't skip it. Say no, and the model is told, then asks what you want instead.</li>
+  <li><b>It never overwrites.</b> If a file already exists, the new one becomes <code>resume (1).pdf</code>.</li>
+  <li><b>Everything can be undone.</b> Every cleanup is logged, and "undo" puts every file back.</li>
+</ul>
+
+<pre><span class="c">$ python cli.py demo_downloads</span>
+<span class="k">You:</span> what's taking up space?
+Jarvis: 25 files, 52.00 MB total.
+- Videos: 27.05 MB (52%)
+- Images: 11.07 MB (21%)
+- Audio: 4.80 MB (9%)
+Largest: highlight_reel.mp4 (18.07 MB)
+
+<span class="k">You:</span> any duplicate files?
+Jarvis: 2 sets of duplicates, 2780.0 KB could be freed:
+- IMG_2042 copy.jpg, IMG_2042.jpg
+- Jayden_Resume_v3 (1).pdf, Jayden_Resume_v3.pdf
+
+<span class="k">You:</span> organize this folder
+  Jarvis wants to run organize_folder. Allow? [y/N] y
+Jarvis: Moved 25 files into category folders.
+    Say 'undo' to reverse it.</pre>
+
+<h3>The duplicate trick</h3>
+<p>The obvious way to find duplicates is to fingerprint (hash) every file and compare. On a folder full of videos, that's slow. But two files can only match if they're the same size, so Jarvis groups by size first and only fingerprints files that share one. Most files never get hashed at all.</p>
+
+<h3>Tools it has</h3>
+<div class="tbl">
+  <table>
+    <thead><tr><th>Tool</th><th>What it does</th><th>Asks first?</th></tr></thead>
+    <tbody>
+      <tr><td><code>space_report</code></td><td>Totals by file type and the biggest files</td><td>No</td></tr>
+      <tr><td><code>find_duplicates</code></td><td>Identical files and space wasted</td><td>No</td></tr>
+      <tr><td><code>search_files</code></td><td>Search by name or text inside files</td><td>No</td></tr>
+      <tr><td><code>preview_organize</code></td><td>Shows what a cleanup would do</td><td>No</td></tr>
+      <tr><td><code>organize_folder</code></td><td>Sorts files into Documents, Images, and more</td><td>Yes</td></tr>
+      <tr><td><code>move_file</code></td><td>Moves one file</td><td>Yes</td></tr>
+      <tr><td><code>create_note</code></td><td>Saves a dated note</td><td>No</td></tr>
+      <tr><td><code>undo_last_organize</code></td><td>Puts everything back</td><td>No</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>What I'd do next</h3>
+<ul>
+  <li>Let the AI sort files that don't have a clear type, like "mystery_file.dat."</li>
+  <li>A small desktop window instead of the terminal.</li>
+  <li>A weekly automatic cleanup of Downloads.</li>
+</ul>
+<p class="stack">Python, Claude API tool use, hashing, pytest</p>

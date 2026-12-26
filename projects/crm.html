@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>CRM to ERP Sync by Jayden Johnson</title>
+<meta name="description" content="Cleans messy sales exports and loads each closed deal into a finance database exactly once.">
+<link rel="canonical" href="https://jaydenjohnson55.github.io/projects/crm.html">
+<meta property="og:title" content="CRM to ERP Sync by Jayden Johnson"><meta property="og:description" content="Cleans messy sales exports and loads each closed deal into a finance database exactly once."><meta property="og:type" content="website"><meta property="og:url" content="https://jaydenjohnson55.github.io/projects/crm.html"><meta property="og:image" content="https://jaydenjohnson55.github.io/assets/img/westside-pier.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f0642f'/%3E%3Cpath d='M1 16h30M16 1v30M5 6c7 6 7 14 0 20M27 6c-7 6-7 14 0 20' stroke='%23101a33' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/red-hat-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="project">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><a class="me" href="../">Jayden Johnson</a><nav aria-label="Main"><a href="../#projects">Projects</a><a href="../#about">About</a><a class="btn small" href="../#contact">Get in touch</a></nav></header>
+<main id="main"><header class="title deep"><h1>CRM to ERP Sync</h1><p class="lead">Cleans messy sales exports and loads each closed deal into a finance database exactly once.</p><p class="meta"><span>2026</span> <span>Python, SQL, SQLite</span> <span>17 tests</span> <span>Built with AI help</span></p></header>
+<div class="story">
+<p>Sales closes deals in a CRM. Finance needs those deals in the ERP to send invoices. At plenty of small businesses, someone copies them over by hand, slowly, with typos. This pipeline does it automatically.</p>
+<p>Moving data is the easy part. The hard part is that real exports are a mess. In a sample export of 60 deals (fake companies and people), one company shows up as "Summit Fitness," "SUMMIT FITNESS," and " Summit Fitness  LLC." Amounts look like <code>$36,000.00</code>, <code>36000</code>, and <code>36k</code>. Dates come in four formats.</p>
+
+<h3>How it works</h3>
+<ol>
+  <li><b>Map the columns.</b> Known names like "Deal Owner" map instantly. When a column gets renamed, Claude suggests what it is from the name and a few sample values, and the code only accepts a suggestion that points to a real, unused field.</li>
+  <li><b>Clean every value.</b> Money is stored in cents, dates in one format, phone numbers as <code>(480) 555-0101</code>, states as two letters, and company names without "Inc." or "LLC."</li>
+  <li><b>Reject bad rows with a reason.</b> "TBD" as an amount or "sometime soon" as a date gets logged with the exact problem, and the good rows still go through.</li>
+  <li><b>Load each deal exactly once.</b> Customers are matched by email, then by company name. Each CRM deal ID can only ever create one order, so running the same file twice adds nothing.</li>
+</ol>
+
+<pre><span class="c">-- sql/schema.sql: the database itself blocks duplicate orders</span>
+crm_deal_id  TEXT NOT NULL <span class="k">UNIQUE</span>,  <span class="c">-- makes the sync safe to re-run</span>
+amount_cents INTEGER NOT NULL <span class="k">CHECK</span> (amount_cents &gt;= 0),</pre>
+
+<pre><span class="c">$ python sync.py data/crm_export.csv</span>
+  records read       60
+  customers created  11
+  orders created     29
+  skipped            26  (open or lost deals)
+  rejected           5
+- D-1006: invalid email 'not-an-email'
+- D-1013: invalid amount 'TBD'
+- D-1021: unrecognized date 'sometime soon'
+- D-1034: missing company
+- D-1042: invalid phone '555-12'</pre>
+
+<h3>What broke, and what I changed</h3>
+<p>What happens when someone renames six columns ("Company" to "Organization," "Close Date" to "Won On")? The first fallback, which spell-matched column names, mapped almost nothing, and every row got rejected. A second check now looks at the values themselves: a column full of email addresses is the email column, whatever it's called. After that, the renamed file mapped correctly and created <b>zero duplicate orders</b>.</p>
+<p>A smaller catch: the first revenue chart skipped July because no deals closed that month, which made June look like it ran straight into August. Empty months now show up as zero.</p>
+
+<figure>
+  <img loading="lazy" src="../assets/img/crm-revenue.jpg" width="1200" height="540" alt="Bar chart of closed-won revenue by month from January to September 2026. September is highest at about 81 thousand dollars, January is about 79 thousand, and July is zero.">
+</figure>
+<figure>
+  <img loading="lazy" src="../assets/img/crm-reps.jpg" width="1200" height="420" alt="Horizontal bar chart of revenue by sales rep: Jamie Chen 97.2 thousand from 8 deals, Alex Rivera 95.6 thousand from 8 deals, Taylor Reed 73.3 thousand from 5 deals, Sam Okafor 59.3 thousand from 8 deals.">
+  <figcaption>Charts from <code>python report.py --charts</code>. The SQL queries behind them are in <code>sql/reports.sql</code>.</figcaption>
+</figure>
+
+<h3>What I'd do next</h3>
+<ul>
+  <li>Connect to real systems (like HubSpot and NetSuite) instead of files.</li>
+  <li>Run it on a schedule and email the sales team the rejected deals to fix.</li>
+  <li>Have a person approve an AI column mapping the first time a new column shows up.</li>
+</ul>
+<p class="stack">Python, SQL, SQLite, Claude API, matplotlib, pytest</p>
+</div>
+<nav class="more" aria-label="More projects"><a href="vision.html"><small>Previous</small>Vision Production Inspection</a><a href="jarvis.html"><small>Next</small>Jarvis</a></nav></main>
+<footer><p>Jayden Johnson, Los Angeles</p><p><a href="https://www.linkedin.com/in/jayden-johnson-712851285/" rel="noopener">LinkedIn</a> <a href="https://github.com/JaydenJohnson55/" rel="noopener">GitHub</a> <a href="mailto:therealjaydennathan@gmail.com">Email</a></p></footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

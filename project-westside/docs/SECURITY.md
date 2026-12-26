@@ -22,6 +22,10 @@ strix -n -m standard --max-budget 5 -t ./project-westside/app/src -t http://host
 | Browser test | Script placed in search, building names and weather text does not run. A request to another site is blocked by the page's policy. |
 | Semgrep | Not run. Its rules could not be downloaded. |
 
+## Owner decision
+
+On 2026-12-26 the owner approved publishing without the Strix scan. It should be run once a key is available.
+
 ## Protections
 
 - The production pages carry a Content Security Policy: own files only, plus `api.weather.gov`.

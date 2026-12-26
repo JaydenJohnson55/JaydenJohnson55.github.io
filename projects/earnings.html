@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Earnings Call Analyst by Jayden Johnson</title>
+<meta name="description" content="Pulls guidance, risks, tone and analyst worries out of an earnings call, then compares quarters.">
+<link rel="canonical" href="https://jaydenjohnson55.github.io/projects/earnings.html">
+<meta property="og:title" content="Earnings Call Analyst by Jayden Johnson"><meta property="og:description" content="Pulls guidance, risks, tone and analyst worries out of an earnings call, then compares quarters."><meta property="og:type" content="website"><meta property="og:url" content="https://jaydenjohnson55.github.io/projects/earnings.html"><meta property="og:image" content="https://jaydenjohnson55.github.io/assets/img/westside-pier.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f0642f'/%3E%3Cpath d='M1 16h30M16 1v30M5 6c7 6 7 14 0 20M27 6c-7 6-7 14 0 20' stroke='%23101a33' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="../assets/fonts/red-hat-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="project">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><a class="me" href="../">Jayden Johnson</a><nav aria-label="Main"><a href="../#projects">Projects</a><a href="../#about">About</a><a class="btn small" href="../#contact">Get in touch</a></nav></header>
+<main id="main"><header class="title mid"><h1>Earnings Call Analyst</h1><p class="lead">Pulls guidance, risks, tone and analyst worries out of an earnings call, then compares quarters.</p><p class="meta"><span>November 2026</span> <span>Python, finance NLP, Claude API</span> <span>26 tests</span> <span>Built with AI help</span></p><p class="links"><a class="btn quiet" href="https://github.com/JaydenJohnson55/earnings-call-analyst" rel="noopener">Code<span class="vh"> for Earnings Call Analyst, on GitHub</span></a></p></header>
+<div class="story">
+<p>An earnings call is an hour of executives talking, and the useful parts are buried: did they raise guidance, what risks did they bring up, and did they sound as confident answering analysts' questions as they did reading the script? This tool reads a transcript and pulls those out in seconds.</p>
+
+<h3>How it works</h3>
+<ol>
+  <li><b>Splits the call</b> into prepared remarks and Q&amp;A, and knows who's speaking, so analyst questions never get mistaken for company statements.</li>
+  <li><b>Finds forward guidance</b>: every forward-looking sentence with a number in it, tagged as raised, lowered or held.</li>
+  <li><b>Scores tone with finance-specific word lists.</b> General sentiment tools think "tax liability" is bad news. These lists are built for finance, and it also measures hedging ("may," "could," "approximately").</li>
+  <li><b>Groups the risks</b> management raised (demand, supply chain, margins, inflation, FX, regulation) and lists what analysts pushed on.</li>
+  <li><b>Compares quarters</b>: tone change, guidance changes, and which risks appeared or disappeared. Output is text, JSON, or a one-page HTML dashboard. An optional Claude mode writes the summary.</li>
+</ol>
+
+<pre><span class="c">$ python cli.py northwind_q3_2026.txt --compare northwind_q2_2026.txt</span>
+Northwind Outdoor Co. Q3 2026: overall tone positive (+0.56).
+3 guidance statements (1 raised, 0 lowered).
+  Prepared remarks  tone +1.00   Q&amp;A tone -0.33
+  [up] ...we are raising our full-year revenue guidance to between
+   $1.78 billion and $1.81 billion.
+Vs last quarter: tone +0.84, guidance raised, tariff and supply
+chain risks no longer mentioned.</pre>
+
+<h3>What broke</h3>
+<ul>
+  <li>An analyst asking "You raised guidance. What could take you below the range?" got counted as the <i>company</i> raising guidance. The fix was making the tool speaker-aware.</li>
+  <li>"Wage inflation is a cost we are watching" slipped past the risk finder. I widened the triggers and added a test for it.</li>
+</ul>
+<p>The sample transcripts are a fictional company I wrote, so nothing is copied from a real call.</p>
+<h3>Thinking like an attacker</h3>
+<ul>
+  <li>A long run of digits in a transcript took 29 seconds to scan. It takes a fraction of a second now.</li>
+  <li>If the AI replies in the wrong shape, the tool ignores it and uses the offline summary instead of crashing.</li>
+  <li>The HTML report blocks all scripts, so a booby-trapped transcript stays plain text.</li>
+</ul>
+<p class="stack">Python, regex NLP, finance sentiment lexicon, Claude API (optional), pytest</p>
+</div>
+<nav class="more" aria-label="More projects"><a href="financeagent.html"><small>Previous</small>Personal Finance Agent</a><a href="prioritizer.html"><small>Next</small>AI Use-Case Prioritizer</a></nav></main>
+<footer><p>Jayden Johnson, Los Angeles</p><p><a href="https://www.linkedin.com/in/jayden-johnson-712851285/" rel="noopener">LinkedIn</a> <a href="https://github.com/JaydenJohnson55/" rel="noopener">GitHub</a> <a href="mailto:therealjaydennathan@gmail.com">Email</a></p></footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

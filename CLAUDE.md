@@ -8,3 +8,7 @@
 
 ## Publishing
 - Work on a branch. Pushing to `main` publishes the live site, so get the owner's approval first.
+
+## Portfolio pages
+- `index.html` and `projects/*.html` are generated. Edit the project list in `site/build.py` and the write-ups in `site/projects/`, then run `python3 site/build.py`.
+- Only claim what is true: list a project under "Code on GitHub" only if its repository is public, and keep test counts current.

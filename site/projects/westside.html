@@ -1,0 +1,28 @@
+<p>A 1:1 model of Santa Monica and Mar Vista that runs in a browser. One unit is one meter, and nothing is stretched to make it easier. You can walk, ride or drive every mapped street, search for a place and have it take you there, and the sun and weather follow the real Santa Monica.</p>
+<figure>
+  <img src="../assets/img/westside-city-hall.jpg" alt="A cyclist facing Santa Monica City Hall in the model" loading="lazy">
+  <figcaption>City Hall. The footprint and height are measured. The windows and trim are a best guess.</figcaption>
+</figure>
+
+<h3>How it works</h3>
+<ul>
+  <li><b>The city comes from open data.</b> Streets and 43,806 building footprints come from OpenStreetMap through Overture Maps. Ground, roofs and heights come from US Geological Survey aerial lidar. About 34,000 trees come from the city's own inventory, with their species.</li>
+  <li><b>It streams.</b> The map is cut into 560 tiles that load around you, so you can start moving in seconds.</li>
+  <li><b>Robots test it.</b> Walkers, cyclists and drivers use the same physics as the player and cover every legal street and path. Bikes finish 17,424 of 17,430 segments.</li>
+</ul>
+
+<h3>What broke, and what I changed</h3>
+<ul>
+  <li><b>Bridges.</b> Aerial scans can't see the road under a bridge, so test riders fell through or got stuck. The fix rebuilds bridge decks from the raw scan and grades the road underneath.</li>
+  <li><b>Privacy.</b> An independent review found home businesses and health providers in the public listings. They're filtered out now, and homes never show an address.</li>
+</ul>
+
+<h3>How accurate it is</h3>
+<p>Both ends of the airport runway land within 2.7 m of the FAA survey, and 99.5% of the city's official bike lanes are there. Windows, colors and shop interiors are made up, and <a href="../westside/about.html">the app says exactly what is measured and what isn't</a>.</p>
+<h3>Thinking like an attacker</h3>
+<p>Shop names, search text and weather reports are always shown as plain text. The page can only talk to its own files and the weather service, and a test tries to break both rules.</p>
+<figure>
+  <img loading="lazy" src="../assets/img/westside-ocean-avenue.jpg" width="1600" height="900" alt="Cycling along Palisades Park beside rows of tall palms.">
+  <figcaption>Ocean Avenue. These palms are in the city's tree inventory, down to the species.</figcaption>
+</figure>
+<p class="stack">TypeScript, Three.js, Python, lidar, OpenStreetMap, National Weather Service.</p>
