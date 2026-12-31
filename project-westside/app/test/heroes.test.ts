@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { loadWorld } from '../qa/load'; import { TILE, PART } from '../src/world/format'; import type { CollisionWorld } from '../src/world/collide';
+import { loadAll } from '../qa/load'; import { TILE, PART } from '../src/world/format'; import type { CollisionWorld } from '../src/world/collide';
 import { HERO_AT } from '../src/heroes/hidden'; import { HERO_INFO } from '../src/heroes/info'; import { DATA } from '../src/heroes/data'; import { SPECS } from '../src/heroes/specs'; import { build } from '../src/heroes/facade'; import type { B } from '../src/heroes/geo';
 
-let world: CollisionWorld; const made: Record<string, B> = {}; beforeAll(() => { world = loadWorld().world; for (const k in DATA) made[k] = build(DATA[k], SPECS[k]); }, 90000);
+let world: CollisionWorld; const made: Record<string, B> = {}; beforeAll(() => { world = loadAll(); for (const k in DATA) made[k] = build(DATA[k], SPECS[k]); }, 90000);
 const inRing = (f: number[], x: number, z: number) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if (f[i + 1] > z !== f[j + 1] > z && x < (f[j] - f[i]) * (z - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; };
 const toRing = (f: number[], x: number, z: number) => { let d = 1e9; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const ax = f[j], az = f[j + 1], bx = f[i] - ax, bz = f[i + 1] - az, t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); d = Math.min(d, Math.hypot(ax + bx * t - x, az + bz * t - z)); } return d; };
 /** Mapped footprints that contain a world point, from the shipped tiles. */

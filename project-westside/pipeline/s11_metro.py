@@ -9,9 +9,17 @@ from area import *
 from s04_prepare import terrain_y
 from s06_global import dump
 STEP = 4.
+# line name, axis the two ends differ along, and where each direction goes
+LINES = (("Metro E Line", 0, "Eastbound", "To Santa Monica"), ("Metro A Line", 1, "Northbound", "To Long Beach"))
 def main():
+    tracks = []
+    for l in LINES: tracks += line(*l)
+    dump("metro.json.gz", dict(step=STEP, tracks=tracks))
+def line(title, axis, up, down):
     F = pickle.load(open(WORK / "features.pkl", "rb")); lat = np.load(WORK / "lattice.npy"); has = set(tiles()); on = lambda q: (int((q.x - E0) // TILE), int((N0 - q.y) // TILE)) in has
-    R = [s for s in F["segs"] if s["cls"] == "rail" and s["name"] == "Metro E Line"]; key = lambda p: (round(p[0], 1), round(p[1], 1)); adj = defaultdict(set)
+    R = [s for s in F["segs"] if s["cls"] == "rail" and s["name"] == title]
+    if not R: return []
+    key = lambda p: (round(p[0], 1), round(p[1], 1)); adj = defaultdict(set)
     for s in R:
         c = [key(p) for p in s["g"].coords]
         for p, q in zip(c, c[1:]):
@@ -29,7 +37,7 @@ def main():
         o = [dst]
         while o[-1] != src: o.append(P[o[-1]])
         return o[::-1]
-    ends = [p for p, v in adj.items() if len(v) == 1]; west = sorted(ends, key=lambda p: p[0])[:2]; east = sorted(ends, key=lambda p: -p[0])[:2]; print("ends", [(round(p[0] - E0), round(N0 - p[1])) for p in west + east])
+    ends = [p for p, v in adj.items() if len(v) == 1]; west = sorted(ends, key=lambda p: p[axis])[:2]; east = sorted(ends, key=lambda p: -p[axis])[:2]; print("ends", [(round(p[0] - E0), round(N0 - p[1])) for p in west + east])
     # Pair the ends so the two tracks share no rail.
     best = None
     for w, x in ((west, east), (west, east[::-1])):
@@ -41,10 +49,9 @@ def main():
     decks = [(shapely.LineString([p[:2] for p in d["P"]]), np.asarray(d["y"], float)) for d in F["decks"] if d["cls"] == "rail"]; T = shapely.STRtree([d[0] for d in decks]); tun = [shapely.ops.substring(s["g"], x, y, normalized=True) for s in R for x, y in s["tunnel"]]; TT = shapely.unary_union(tun) if tun else None
     tracks = []
     for t in best[1:]:
-        g = shapely.LineString(t); inside = [s for s in np.arange(0, g.length, STEP) if on(g.interpolate(s))]; run = [inside[0]]
-        for s in inside[1:]:
-            if s - run[-1] > 60: print("gap in the area at", round(s)); break
-            run.append(s)
+        g = shapely.LineString(t); inside = np.array([s for s in np.arange(0, g.length, STEP) if on(g.interpolate(s))])
+        if len(inside) < 300: return []
+        run = max(np.split(inside, np.nonzero(np.diff(inside) > 60)[0] + 1), key=len)        # the longest stretch on this map
         P = np.array([g.interpolate(s).coords[0] for s in run]); y = terrain_y(lat, P[:, 0], P[:, 1]).astype(float); under = np.zeros(len(P), bool)
         for i, p in enumerate(P):
             q = Point(p); k = [decks[j] for j in T.query(q.buffer(1.2)) if decks[j][0].distance(q) < 1.2]
@@ -55,6 +62,6 @@ def main():
         for o in (range(1, len(y)), range(len(y) - 2, -1, -1)):
             for i in o: j = i - 1 if o.step > 0 else i + 1; y[i] = max(y[i], y[j] - .055 * STEP) if not under[i] else y[i]
         n = 5; y = np.convolve(np.pad(y, n, "edge"), np.ones(2 * n + 1) / (2 * n + 1), "valid"); L = shapely.LineString(P); S = sorted([round(L.project(c), 1), k] for k, c in stops.items() if L.distance(c) < 45)
-        tracks.append(dict(pts=[[round(p[0] - E0, 2), round(N0 - p[1], 2), round(h, 2)] for p, h in zip(P, y)], stops=S)); print(len(P), "samples", round(L.length), "m; steepest", round(np.abs(np.diff(y)).max() / STEP, 3), S)
-    dump("metro.json.gz", dict(line="Metro E Line", step=STEP, tracks=tracks))
+        tracks.append(dict(line=title, to=[up, down][len(tracks)], pts=[[round(p[0] - E0, 2), round(N0 - p[1], 2), round(h, 2)] for p, h in zip(P, y)], stops=S)); print(len(P), "samples", round(L.length), "m; steepest", round(np.abs(np.diff(y)).max() / STEP, 3), S)
+    return tracks if sum(len(t["stops"]) for t in tracks) >= 4 else []
 if __name__ == "__main__": main()

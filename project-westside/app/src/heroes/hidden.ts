@@ -74,4 +74,17 @@ export const HERO_AT: [number, number][] = [
   [4741.8, -5918.79], // uclaAckerman
   [4511.26, -5913.28], // uclaPauley
   [4596.97, -4915.66], // uclaJanssDome
+  [19322.22, -233.85], // uscBovard
+  [19490.33, -144.5], // uscDoheny
+  [19020.97, -311.17], // uscMudd
+  [19231.85, -143.3], // uscTutor
+  [19314.23, -153.13], // uscUnion
+  [19390.72, -76.88], // uscHancock
+  [19408.32, -341.42], // uscTaper
+  [19249.63, -361.43], // uscAnnenberg
+  [19262.65, -485.15], // uscCinema
+  [19018.39, 211.91], // nhm
+  [19242.0, 316.49], // scicenter
+  [19861.32, -233.27], // galen
+  [19703.6, -484.84], // shrine
 ];

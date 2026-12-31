@@ -20,8 +20,9 @@ def main():
     # Santa Monica's own neighborhood names are not in the open data. Each is placed at a central intersection (approximate).
     from collections import defaultdict
     st = defaultdict(list); [st[name(r)].append(r["g"]) for r in load("segment", ["names", "subtype"]) if r["subtype"] == "road" and name(r)]
-    for n, a1, a2 in (("Sunset Park", "Ocean Park Boulevard", "23rd Street"), ("North of Montana", "Alta Avenue", "14th Street"), ("Wilmont", "California Avenue", "11th Street"), ("Mid-City", "Broadway", "20th Street"), ("Pico District", "Michigan Avenue", "17th Street"), ("Northeast Santa Monica", "Arizona Avenue", "26th Street")):
+    for n, a1, a2 in (("Sunset Park", "Ocean Park Boulevard", "23rd Street"), ("North of Montana", "Alta Avenue", "14th Street"), ("Wilmont", "California Avenue", "11th Street"), ("Mid-City", "Broadway", "20th Street"), ("Pico District", "Michigan Avenue", "17th Street"), ("Northeast Santa Monica", "Arizona Avenue", "26th Street")) if HAS_SM else ():
         A, B = (shapely.unary_union([g for g in st[k] if a.intersects(g)]) for k in (a1, a2)); p = shapely.ops.nearest_points(A, B)[0]; hoods.append([n, round(p.x - E0), round(N0 - p.y)])
+    hoods += [[label, round(communities()[k].representative_point().x - E0), round(N0 - communities()[k].representative_point().y)] for k, (_, label) in PARTS.items() if REGION != "west" and label not in {h[0] for h in hoods}]
     hoods = [h for h in hoods if not re.search("Square|Philanthropy|Tehrangeles", h[0])]
     print(len(hoods), "neighborhoods", [h[0] for h in hoods]); dump("hoods.json.gz", hoods)
     out.sort(key=lambda z: z[2]); print(len(out), "zones", [z[0] for z in out if z[1] == "campus"]); dump("zones.json.gz", out)

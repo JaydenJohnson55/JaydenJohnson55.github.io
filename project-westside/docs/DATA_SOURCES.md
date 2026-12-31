@@ -10,8 +10,11 @@
 | USGS 3DEP lidar, CA_LosAngeles_1_B23 | 2023 collection | Building heights, roofs, trees, bridge decks | Public domain | Measured |
 | USGS 3DEP 1 m DEM, CA_LosAngeles_B23 | 2023 collection | Ground | Public domain | Measured |
 | City of Santa Monica GIS, gis.santamonica.gov | retrieved 2026-12-26 | Tree positions and species, signal poles, parking meters. Bike network and city limits as checks only. | Public city data. The server states no licence terms. | Surveyed by the city |
+| LA County Countywide Statistical Areas, public.gis.lacounty.gov | retrieved December 2026 | Outlines and names of neighborhoods outside Santa Monica | Public county data | Official |
+| City of Santa Monica street list | retrieved December 2026 | Speed limits, block numbers, street name check | Public city data | Official |
 | National Weather Service, KSMO and KLAX | live | Sky, wind, fog, rain, temperature now and over the last day | Public domain | Measured |
 | National Weather Service forecast, grid LOX 146,45 | live | The same for coming hours | Public domain | Forecast |
+| National Weather Service, KCQT and grid LOX 153,44 | live | The same for USC and South Central | Public domain | Measured and forecast |
 | USDA NAIP aerial photos, served by the USGS National Map | flown 11 May 2022 | Ground and roof color, satellite map, view from above | Public domain | Photographed, 0.6 m per pixel |
 | FAA runway data through airnav.com | effective 2025-11-27 | Independent accuracy check only | US government facts | Surveyed |
 | Overpass typeface | npm @fontsource/overpass 6 | Interface and signs | SIL OFL 1.1 | |
@@ -26,7 +29,7 @@
 ## Privacy
 
 - Business sources that register home addresses (BrightQuery) are excluded, as are clinics, law offices, agents, consultants and home services.
-- Homes never show an address.
+- Homes never show an address. Address search holds block number ranges, not a list of homes.
 
 ## Rejected
 
@@ -34,4 +37,4 @@ The Los Angeles County address layer in Overture is marked proprietary, so it wa
 
 ## Not used
 
-The city's open data portal refuses automated visits, so its public GIS server was used instead. The LA City neighborhood council layer sits on a server the build machine could not reach, so the Mar Vista edge is traced along its bounding streets.
+The city's open data portal refuses automated visits, so its public GIS server was used instead. LA City servers (street signs, speed limits, centerlines) could not be reached from the build machine.

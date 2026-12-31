@@ -5,7 +5,7 @@
  *   tsx qa/robot.ts --mode bike|walk --shard 0/4 [--edge id]
  */
 import fs from 'node:fs';
-import { Autopilot } from '../src/player/autopilot'; import { Controller, DT } from '../src/player/controller'; import { Nav } from '../src/world/nav'; import { TILE } from '../src/world/format'; import { json, loadNav, loadWorld } from './load';
+import { Autopilot } from '../src/player/autopilot'; import { Controller, DT } from '../src/player/controller'; import { Nav } from '../src/world/nav'; import { TILE } from '../src/world/format'; import { QA_OUT, json, loadNav, loadWorld } from './load';
 
 const arg = (k: string, d = '') => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; }, mode = arg('mode', 'bike') as 'bike' | 'walk', [si, sn] = arg('shard', '0/1').split('/').map(Number), only = arg('edge');
 const t0 = Date.now(), nav = loadNav(), xs = json('manifest.json').tiles.map((t: number[]) => t[0]).sort((a: number, b: number) => a - b), q = (f: number) => f <= 0 ? -1e9 : f >= 1 ? 1e9 : xs[Math.floor(xs.length * f)], lo = q(si / sn), hi = q((si + 1) / sn), { world, n: nt } = loadWorld(x => x >= lo - 2 && x < hi + 2);
@@ -36,4 +36,4 @@ while (todo.size) {
   while (legs) { if (!ride(legs)) break; for (const l of legs) at = l.fwd ? nav.edges[l.e].b : nav.edges[l.e].a; legs = hop(at); }
 }
 const out = { mode, shard: `${si}/${sn}`, tiles: nt, edges: total, passed: total - fails.length, km: +km.toFixed(1), simHours: +(sim / 3600).toFixed(1), respawns, belowTerrain: fall, maxOffPath: +maxOff.toFixed(2), wallSeconds: +((Date.now() - t0) / 1000).toFixed(0), byClass: cls, fails };
-if (!only) { fs.mkdirSync('qa/out', { recursive: true }); fs.writeFileSync(`qa/out/robot-${mode}-${si}of${sn}.json`, JSON.stringify(out)); } console.log(JSON.stringify({ ...out, byClass: undefined, fails: only ? fails : fails.length }));
+if (!only) { fs.mkdirSync(QA_OUT, { recursive: true }); fs.writeFileSync(`${QA_OUT}/robot-${mode}-${si}of${sn}.json`, JSON.stringify(out)); } console.log(JSON.stringify({ ...out, byClass: undefined, fails: only ? fails : fails.length }));

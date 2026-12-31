@@ -1,14 +1,17 @@
-/** The Metro E Line: trains that run a fixed timetable on the surveyed tracks, stop at the real stations and carry the player. */
+/** Metro light rail: trains that run a fixed timetable on the surveyed tracks, stop at the real stations and carry the player. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glow, lit } from '../landmarks/kit';
 
-export interface MetroData { line: string; step: number; tracks: { pts: number[][]; stops: [number, string][] }[] }
+/** Tracks come in pairs per line. The second of a pair runs the other way. */
+export interface MetroData { step: number; tracks: { line: string; to: string; pts: number[][]; stops: [number, string][] }[] }
 /** Seconds between trains each way (the real line runs about every 8 to 10 minutes by day), stop time, and limits in m/s and m/s². */
 export const HEADWAY = 240, DWELL = 28, TOP = 24.6, STREET = 15.6, ACC = 1.1, CAR_LEN = 27.2, CARS = 3, LEN = CAR_LEN * CARS;
-/** One run: distance along the track for each half second. Track 0 runs away from the coast, track 1 towards it. */
+/** One run: distance along the track for each half second. */
 export interface Run { len: number; s: Float32Array; stops: { s: number; name: string; t0: number; t1: number }[]; time: number }
 
+/** Lines and directions leave at different moments. */
+export const SHIFT = HEADWAY * .4;
 export function timetable(len: number, stops: [number, string][], slow: (s: number) => number): Run {
   // Where the nose of the train stops: the platform is centred on the station point.
   const at = stops.map(([s, n]) => ({ s: Math.max(LEN + 1, Math.min(len - 1, s + LEN / 2)), name: n, t0: 0, t1: 0 })).filter((q, i, a) => !i || q.s - a[i - 1].s > 200), out: number[] = [], dt = .5; let s = LEN + 1, v = 0, k = 0, wait = 0, t = 0;
@@ -26,19 +29,19 @@ export interface Train { track: number; n: number; s: number; v: number; stop: {
 export class Line {
   tracks: { p: Float32Array; len: number; step: number }[]; runs: Run[];
   constructor(public data: MetroData) {
-    this.tracks = data.tracks.map((t, i) => { const P = i ? [...t.pts].reverse() : t.pts; const a = new Float32Array(P.length * 3); P.forEach((q, k) => a.set(q, k * 3)); return { p: a, len: (P.length - 1) * data.step, step: data.step }; });
-    this.runs = data.tracks.map((t, i) => { const T = this.tracks[i], S: [number, string][] = (i ? [...t.stops].reverse().map(([s, n]) => [T.len - s, n] as [number, string]) : t.stops); return timetable(T.len, S, s => this.limit(i, s)); });
+    this.tracks = data.tracks.map((t, i) => { const P = i % 2 ? [...t.pts].reverse() : t.pts; const a = new Float32Array(P.length * 3); P.forEach((q, k) => a.set(q, k * 3)); return { p: a, len: (P.length - 1) * data.step, step: data.step }; });
+    this.runs = data.tracks.map((t, i) => { const T = this.tracks[i], S: [number, string][] = (i % 2 ? [...t.stops].reverse().map(([s, n]) => [T.len - s, n] as [number, string]) : t.stops); return timetable(T.len, S, s => this.limit(i, s)); });
   }
   /** Street running and tight curves are slower. */
-  private limit(i: number, s: number) { const a = this.at(i, s - 25), b = this.at(i, s), c = this.at(i, s + 25), h = Math.atan2(b[0] - a[0], b[2] - a[2]), g = Math.atan2(c[0] - b[0], c[2] - b[2]), turn = Math.abs(Math.atan2(Math.sin(g - h), Math.cos(g - h))) / 25; return Math.max(4.5, Math.min(b[0] < 1300 && b[0] > -100 ? STREET : TOP, Math.sqrt(1.1 / Math.max(turn, 1e-4)))); }
+  private limit(i: number, s: number) { const a = this.at(i, s - 25), b = this.at(i, s), c = this.at(i, s + 25), h = Math.atan2(b[0] - a[0], b[2] - a[2]), g = Math.atan2(c[0] - b[0], c[2] - b[2]), turn = Math.abs(Math.atan2(Math.sin(g - h), Math.cos(g - h))) / 25; return Math.max(4.5, Math.min(b[0] < 1300 && b[0] > -100 || b[0] > 17300 ? STREET : TOP, Math.sqrt(1.1 / Math.max(turn, 1e-4)))); }
   at(i: number, s: number): [number, number, number] { const T = this.tracks[i], n = T.p.length / 3, k = Math.max(0, Math.min(n - 1.001, s / T.step)), j = Math.floor(k), f = k - j, p = T.p, o = j * 3; return [p[o] + (p[o + 3] - p[o]) * f, p[o + 2] + (p[o + 5] - p[o + 2]) * f, p[o + 1] + (p[o + 4] - p[o + 1]) * f]; }
   train(track: number, n: number, t: number): Train | null {
-    const R = this.runs[track], q = t - n * HEADWAY - track * HEADWAY * .4; if (q < 0 || q >= R.time - 1) return null; const k = q * 2, j = Math.floor(k), a = R.s[j], b = R.s[Math.min(R.s.length - 1, j + 1)], st = R.stops.find(x => q >= x.t0 && q < x.t1), nx = R.stops.find(x => x.t0 > q);
+    const R = this.runs[track], q = t - n * HEADWAY - track * SHIFT; if (q < 0 || q >= R.time - 1) return null; const k = q * 2, j = Math.floor(k), a = R.s[j], b = R.s[Math.min(R.s.length - 1, j + 1)], st = R.stops.find(x => q >= x.t0 && q < x.t1), nx = R.stops.find(x => x.t0 > q);
     return { track, n, s: a + (b - a) * (k - j), v: (b - a) * 2, stop: st ? { name: st.name, left: st.t1 - q } : null, next: nx?.name ?? null };
   }
-  trains(t: number): Train[] { const o: Train[] = []; this.runs.forEach((R, i) => { const q = (t - i * HEADWAY * .4) / HEADWAY; for (let n = Math.floor(q); n > q - R.time / HEADWAY; n--) { const a = this.train(i, n, t); if (a) o.push(a); } }); return o; }
+  trains(t: number): Train[] { const o: Train[] = []; this.runs.forEach((R, i) => { const q = (t - i * SHIFT) / HEADWAY; for (let n = Math.floor(q); n > q - R.time / HEADWAY; n--) { const a = this.train(i, n, t); if (a) o.push(a); } }); return o; }
   /** Seconds until the next train each way stops at a station. */
-  due(name: string, t: number) { return this.runs.map((R, i) => { const x = R.stops.find(q => q.name === name); if (!x) return null; const q = (((x.t0 + i * HEADWAY * .4 - t) % HEADWAY) + HEADWAY) % HEADWAY; return q; }); }
+  due(name: string, t: number) { return this.runs.map((R, i) => { const x = R.stops.find(q => q.name === name); return x ? { track: i, line: this.data.tracks[i].line, to: this.data.tracks[i].to, s: (((x.t0 + i * SHIFT - t) % HEADWAY) + HEADWAY) % HEADWAY } : null; }).filter(q => q !== null); }
 }
 
 type G = THREE.BufferGeometry;
@@ -70,7 +73,7 @@ export class Metro {
   }
   /** A train standing at a platform within reach of the player. */
   near(x: number, y: number, z: number): Train | null { for (const t of this.now) if (t.stop && t.stop.left > 1.5 && Math.abs(this.line.at(t.track, t.s - LEN / 2)[1] - y) < 5) for (let s = 0; s <= LEN; s += 5) { const p = this.line.at(t.track, t.s - s); if (Math.hypot(p[0] - x, p[2] - z) < 9) return t; } return null; }
-  station(x: number, z: number, r = 130): string | null { for (let i = 0; i < 2; i++) for (const q of this.line.runs[i].stops) { const p = this.line.at(i, q.s - LEN / 2); if (Math.hypot(p[0] - x, p[2] - z) < r) return q.name; } return null; }
+  station(x: number, z: number, r = 130): string | null { for (let i = 0; i < this.line.runs.length; i++) for (const q of this.line.runs[i].stops) { const p = this.line.at(i, q.s - LEN / 2); if (Math.hypot(p[0] - x, p[2] - z) < r) return q.name; } return null; }
   board(t: Train) { this.ride = { track: t.track, n: t.n, seat: 0 }; }
   riding(): Train | null { return this.ride && this.line.train(this.ride.track, this.ride.n, this.t); }
   /** Points along moving trains and just ahead of them, which road traffic waits for. */

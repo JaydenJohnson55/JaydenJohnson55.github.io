@@ -6,6 +6,8 @@ import mapbox_earcut as earcut
 import numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring
+import rasterio.features
+from rasterio.transform import from_origin
 from config import *
 from area import load, study, tile_box, tiles
 from s04_prepare import CARS, X0, Y1, terrain_y
@@ -61,6 +63,8 @@ def init():
         if k is not None and polys(r["g"]): COVER.append(r["g"]); COVC.append(k)
     for r in load("water", ["class", "subtype"]):
         if r["class"] in ("swimming_pool", "pond", "reflecting_pool", "basin") and polys(r["g"]): COVER.append(r["g"]); COVC.append(POOL)
+    global BOWL; BOWL = Polygon(); f_ = WORK / "bowl.npz"
+    if f_.exists(): z_ = np.load(f_); BOWL = shapely.unary_union([shapely.geometry.shape(q) for q, v in rasterio.features.shapes(z_["m"].astype(np.uint8), mask=z_["m"], transform=from_origin(float(z_["x0"]), float(z_["y1"]), 1, 1)) if v]).simplify(1).buffer(1); shapely.prepare(BOWL)
     PIERS = []; AIR = []; RWY = []
     for r in load("infrastructure", ["class", "subtype", "names", "surface"]):
         if r["class"] == "runway" and r["g"].geom_type == "LineString": AIR.append(r["g"].buffer(22.9, cap_style="flat")); RWY.append(r["g"])      # 150 ft wide (FAA)
@@ -149,6 +153,7 @@ def ground(bx):
     put(WALK, com.difference(sand)); put(GRASS, res.difference(sand).difference(shapely.unary_union([cv.get(PARKING, Polygon())])))
     # The strip between a sidewalk and its curb is a planted parkway on residential streets.
     edge = shapely.unary_union([R, out.get(WALK, Polygon())]); put(GRASS, edge.buffer(3, quad_segs=2).buffer(-3.05, quad_segs=2).difference(edge).intersection(U(resroad).buffer(9)).difference(shapely.unary_union([sand, cv.get(PARKING, Polygon()), under.buffer(.3)])))
+    if not BOWL.is_empty and BOWL.intersects(big): put(PITCH, cv.get(PITCH, Polygon()).intersection(BOWL)); put(PLAZA, BOWL.intersection(big))      # stadium seats are concrete, not lawn
     for k in (POOL, PLAY, PITCH, PARKING, GRASS, SCRUB, SAND): put(k, cv.get(k, Polygon()))
     homes = [B[i] for i in BT.query(big) if B[i]["sty"] in (0, 8) or B[i]["sty"] == 1 and B[i]["g"].area < 500]
     put(YARD, U([b["g"].buffer(9, quad_segs=2) for b in homes])); put(LOT, big)

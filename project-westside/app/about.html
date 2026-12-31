@@ -8,7 +8,7 @@
 </head>
 <body>
 <header><a href="./">Back to the map</a><h1>How Project Westside was built</h1>
-<p>A true-scale model of Santa Monica and Mar Vista that runs in a browser. The streets, footprints, hills and building heights are data. The finishes are not. This page says which is which.</p></header>
+<p>A true-scale model of parts of Los Angeles that runs in a browser: Santa Monica, Mar Vista, West LA and Westwood with UCLA, and USC with South Central. The streets, footprints, hills and building heights are data. The finishes are not. This page says which is which.</p></header>
 <main>
 <section><h2>What is measured and what is not</h2>
 <table><thead><tr><th>Part of the city</th><th>Where it comes from</th><th>How far to trust it</th></tr></thead><tbody>
@@ -26,11 +26,16 @@
 <tr><td>Color of ground and roofs, satellite map</td><td>USDA aerial photos, May 11, 2022</td><td>Real photos at 60 cm per pixel, public domain. Up close, surfaces are drawn and only tinted by the photo.</td></tr>
 <tr><td>Other trees</td><td>Detected in lidar canopy</td><td>Position and height measured, species and shape approximate</td></tr>
 <tr><td>Signals, hydrants, benches, meters</td><td>OpenStreetMap and City of Santa Monica</td><td>Mapped, and incomplete</td></tr>
-<tr><td>Time, sun and weather</td><td>Real date and clock in Santa Monica. National Weather Service: the Santa Monica Airport station for now and earlier today, with LAX as backup, and the official forecast for later.</td><td>Live. The sun's position is calculated. Cloud shapes are generated to match the reported cover.</td></tr>
-<tr><td>Cars and people</td><td>Simulation</td><td>Invented</td></tr>
-<tr><td>Mar Vista boundary</td><td>Traced along bounding streets</td><td>Approximate. The city's official polygon was not available.</td></tr>
+<tr><td>Time, sun and weather</td><td>Real local date and clock. National Weather Service: the Santa Monica Airport station on the Westside and the downtown station at USC for now and earlier today, and the official forecast for later.</td><td>Live. The sun's position is calculated. Cloud shapes are generated to match the reported cover.</td></tr>
+<tr><td>Cars and people</td><td>Simulation</td><td>Invented. People wear jackets when it is cold and carry umbrellas in rain.</td></tr>
+<tr><td>Neighborhood outlines</td><td>LA County statistical areas, City of Santa Monica</td><td>Official shapes. Everyday neighborhood borders are fuzzier.</td></tr>
+<tr><td>Speed limit signs</td><td>City of Santa Monica street list, OpenStreetMap elsewhere</td><td>The limits are real data. Where each sign stands is approximate.</td></tr>
+<tr><td>One-way and stop signs, street names</td><td>OpenStreetMap through Overture</td><td>Mapped, and incomplete. Corner chosen by rule.</td></tr>
+<tr><td>Typed addresses</td><td>City block numbers in Santa Monica. Elsewhere, worked out from public business addresses</td><td>Right block in most tests. Outside Santa Monica the spot is approximate, and the app says so.</td></tr>
+<tr><td>Metro E Line</td><td>Tracks and stations from OpenStreetMap, heights from lidar</td><td>Real route and stations. Trains run every 4 minutes, more often than the real line, and their look is invented.</td></tr>
+<tr><td>The Coliseum</td><td>USGS lidar</td><td>Bowl, field and rim measured. Outer wall and arches approximate.</td></tr>
 </tbody></table>
-<p>Homes use their mapped outline and measured height. Their doors, windows, porches and wall colors are invented, and their roofs are tinted by a public aerial photo too coarse to show a person. Clicking a house or an apartment building never shows an address, and no interiors, residents or street photos are used anywhere.</p></section>
+<p>Homes use their mapped outline and measured height. Their doors, windows, porches and wall colors are invented, and their roofs are tinted by a public aerial photo too coarse to show a person. Clicking a house or an apartment building never shows an address. If you type an address you already know, the map takes you to its block. It holds block numbers, not a list of homes, and no interiors, residents or street photos are used anywhere.</p></section>
 <section><h2>Measured accuracy</h2><div id="acc"><p>Loading results.</p></div></section>
 <section><h2>Robot test results</h2><div id="qa"><p>Loading results.</p></div>
 <p>The robots use the same physics and collision as the player. A segment fails if the robot gets stuck, falls through the ground, or passes under a bridge it was meant to cross. Bikes may cut corners: how far they stray is logged but is not a failure. A clean sidewalk may still have a step of up to 24 cm or cross up to 9 m of driveway or side street. Private roads, tunnels and paths inside buildings are left out, and the last rows count them.</p></section>

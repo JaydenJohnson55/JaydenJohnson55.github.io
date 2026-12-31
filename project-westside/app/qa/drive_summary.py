@@ -1,6 +1,6 @@
 """Roll up qa/out/drive-*.json. python3 qa/drive_summary.py [N failures to list]"""
 import collections, glob, json, os, sys
-os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")); L = lambda p: [json.load(open(f)) for f in sorted(glob.glob(p))]
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "out-south" if os.environ.get("AREA") == "south" else "out")); L = lambda p: [json.load(open(f)) for f in sorted(glob.glob(p))]
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 0; E = L("drive-edges-*.json"); T = L("drive-tours-*.json"); s = lambda d, k: round(sum(x[k] for x in d), 1); out = {}
 fam = lambda e: f'{e["reason"]} / {e["by"]}' if e.get("by") else e["reason"]
 if E:

@@ -175,6 +175,8 @@ def backdrop():
     a, _ = rasterio.merge.merge([rasterio.open(RAW / "dem" / f"{t}.tif") for t in DEM_TILES], bounds=bx, res=step, nodata=-9999, resampling=rasterio.enums.Resampling.average); a = a[0]
     a = np.where(a < -50, -3, a); st = study()["ocean"]; ys, xs = np.mgrid[0:a.shape[0], 0:a.shape[1]]
     oc = shapely.contains_xy(st, bx[0] + xs * step + 50, bx[3] - ys * step - 50); a = np.where(oc, -4, a)
+    if (WORK / "bowl.npz").exists():      # the distant ground must not show through a sunken field
+        z = np.load(WORK / "bowl.npz"); X, Y = bx[0] + xs * step + 50, bx[3] - ys * step - 50; cx, cy = float(z["x0"]) + z["m"].shape[1] / 2, float(z["y1"]) - z["m"].shape[0] / 2; a = np.where(np.hypot(X - cx, Y - cy) < 420, np.minimum(a, 34), a)
     raw = np.round(a * 10).astype("<i2").tobytes(); (OUT / "backdrop.bin").write_bytes(gzip.compress(raw, 9, mtime=0)); return dict(x=bx[0] + 50 - E0, z=N0 - bx[3] + 50, step=step, w=int(a.shape[1]), h=int(a.shape[0]))
 
 if __name__ == "__main__":

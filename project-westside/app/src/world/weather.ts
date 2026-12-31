@@ -22,10 +22,11 @@ export function readObservation(j: any, now = Date.now()): Conditions | null {
   return { cover: Math.max(cover, rain ? .85 : 0), fog, rain, wind: (v(p.windSpeed) ?? 7) / 3.6, dir: v(p.windDirection) ?? 250, tempC: v(p.temperature), text: text || (cover > .9 ? 'Overcast' : cover > .5 ? 'Mostly cloudy' : 'Clear') };
 }
 export async function fetchLive(get: typeof fetch = fetch): Promise<Conditions | null> {
-  for (const s of ['KSMO', 'KLAX']) try { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), r = await get(`https://api.weather.gov/stations/${s}/observations/latest`, { signal: c.signal, headers: { Accept: 'application/geo+json' }, referrerPolicy: 'no-referrer', credentials: 'omit' }); clearTimeout(t); if (!r.ok) continue; const o = readObservation(await r.json()); if (o) return o; } catch { /* try the next station */ }
+  for (const s of site.stations) try { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), r = await get(`https://api.weather.gov/stations/${s}/observations/latest`, { signal: c.signal, headers: { Accept: 'application/geo+json' }, referrerPolicy: 'no-referrer', credentials: 'omit' }); clearTimeout(t); if (!r.ok) continue; const o = readObservation(await r.json()); if (o) return o; } catch { /* try the next station */ }
   return null;
 }
-const GRID = 'gridpoints/LOX/146,45', H = 36e5;
+const H = 36e5;
+let site = { stations: ['KSMO', 'KLAX'], grid: 'gridpoints/LOX/146,45' };
 export interface Point { t: number; c: Conditions; kind: 'measured' | 'forecast' }
 /** Station reports from the last day, oldest first. Reports with no sky or weather in them are skipped. */
 export function readHistory(j: any): Point[] {
@@ -51,7 +52,7 @@ export function conditionsAt(P: Point[], t: number, now = Date.now()): Point | n
 }
 const ask = async (get: typeof fetch, u: string) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await get(`https://api.weather.gov/${u}`, { signal: c.signal, headers: { Accept: 'application/geo+json' }, referrerPolicy: 'no-referrer', credentials: 'omit' }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); } };
 export async function fetchTimeline(get: typeof fetch = fetch, now = Date.now()): Promise<Point[]> {
-  const since = new Date(now - 26 * H).toISOString().slice(0, 19) + 'Z', [h, f] = await Promise.all([ask(get, `stations/KSMO/observations?start=${encodeURIComponent(since)}`), ask(get, GRID)]); return [...readHistory(h), ...readForecast(f, now - H)];
+  const since = new Date(now - 26 * H).toISOString().slice(0, 19) + 'Z', [h, f] = await Promise.all([ask(get, `stations/${site.stations[0]}/observations?start=${encodeURIComponent(since)}`), ask(get, site.grid)]); return [...readHistory(h), ...readForecast(f, now - H)];
 }
 
 /** Local clock in Santa Monica, wherever the visitor is. */
@@ -62,7 +63,7 @@ export function localTime(d = new Date()) {
 
 export class Weather {
   group = new THREE.Group(); choice: Choice = 'live'; now: Conditions = { ...PRESET.clear }; failed = false; at = 0; onChange?: () => void; goal: Conditions = { ...PRESET.clear }; private live: Conditions | null = null; private line: Point[] = []; private lineAt = -1e9; /** The moment on screen; null means right now. */ when: number | null = null; kind: 'now' | 'measured' | 'forecast' | 'none' = 'now'; private key = ''; private rain: THREE.LineSegments; private mat: THREE.LineBasicMaterial; private last = -1e9; private busy = false; private first = true;
-  constructor() {
+  constructor(at?: { stations: string[]; grid: string }) { if (at) site = at;
     const n = 2600, p = new Float32Array(n * 6), s = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = Math.random() * 40, y = Math.random() * 20, z = Math.random() * 40; p.set([x, y, z, x, y, z], i * 6); s[i * 2 + 1] = 1; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('tip', new THREE.BufferAttribute(s, 1)); this.mat = new THREE.LineBasicMaterial({ color: 0xc9d6df, transparent: true, opacity: 0, depthWrite: false });
     this.mat.onBeforeCompile = m => { Object.assign(m.uniforms, { uTime: U.uTime, uWindV: U.uWindV }); m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nattribute float tip; uniform float uTime; uniform vec2 uWindV;').replace('#include <begin_vertex>', `vec3 o=(modelMatrix*vec4(0.,0.,0.,1.)).xyz; vec3 fall=vec3(uWindV.x*.5,-9.,uWindV.y*.5); vec3 q=position+fall*uTime; q=mod(q-o,vec3(40.,20.,40.))-vec3(20.,6.,20.); vec3 transformed=q+fall*.045*tip;`); };

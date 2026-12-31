@@ -94,6 +94,17 @@ export function lifeguard(x: number, z: number, y: number): Model {
   for (const s of [-1, 1]) { k.bar([s * 1.95, F + 1.1, -1.9], [s * 1.95, F + 1.1, 1.95], .035, L, 4).bar([s * 1.95, F + .1, 1.95], [s * 1.95, F + 1.1, 1.95], .035, L, 4).bar([s * 1.95, F + .1, 0], [s * 1.95, F + 1.1, 0], .035, L, 4); } k.bar([-1.95, F + 1.1, 1.95], [1.95, F + 1.1, 1.95], .035, L, 4);
   k.bar([1.4, F + .05, 2], [1.4, -.1, 5.4], .07, B).bar([.4, F + .05, 2], [.4, -.1, 5.4], .07, B); k.add(new THREE.BoxGeometry(1.1, .06, 3.8), 0xb9c7cb, .9, (F - .05) / 2 + .02, 3.7, Math.atan2(F + .15, 3.4)).box(.9, 1.5, .06, -1, F + .9, 1.02, 0xd9483b).cyl(.03, .03, 2.2, 1.5, F + 2.3, -1.6, L, 4).box(.7, .45, .03, 1.86, F + 4, -1.6, 0xe7c93e); return { kit: k };
 }
+/** The Coliseum's outer wall and entrance arches. The bowl itself is measured ground, so you can walk down to the field. The oval, field and rim heights come from lidar; arches and colours are approximate. */
+export function coliseum(): Model {
+  const k = new Kit(19071, 55.2, 531, 0), tan = 0xd6cbb4, pale = 0xe4dbc8, A = 149.5, B = 124.5, rim = (a: number) => 11.5 + 9 * Math.min(1, Math.abs(Math.sin(a)) * 1.5 + (Math.cos(a) < 0 ? .85 : 0)), n = 132, P = (a: number, o = 0): [number, number] => [Math.cos(a) * (A + o), Math.sin(a) * (B + o)];
+  // Open at the east end, where the arches stand.
+  for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI * 2, c = Math.cos(a), u = i / n * Math.PI * 2, v = (i + 1) / n * Math.PI * 2; if (c > .93) continue; const [x0, z0] = P(u), [x1, z1] = P(v), l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2], h = rim(a);
+    k.box(l + .1, h - 5.4, .8, x, 5.4, z, tan, ry).box(l + .1, .7, 1.2, x, h - .2, z, pale, ry).box(l + .1, .5, 1.1, x, 5.2, z, pale, ry); if (i % 3 === 0) k.box(1.5, 5.4, 1.4, x0, 0, z0, tan, ry); k.box(l + .1, 5.2, .3, x - Math.cos(a) * 1.6, 0, z - Math.sin(a) * 1.6, 0x4a463f, ry); }
+  // Peristyle: a tall middle arch with seven lower ones each side, on a gentle curve.
+  const arch = (t: number, w: number, h: number) => { const a = t / 118, x = Math.cos(a) * 143, z = Math.sin(a) * 118, ry = Math.PI / 2 - a; for (const s of [-1, 1]) { const lx = Math.cos(ry) * s * w / 2, lz = -Math.sin(ry) * s * w / 2; k.box(1.5, h, 3.2, x + lx, 0, z + lz, tan, ry); k.solid(x + lx, z + lz, .8, h); } k.box(w + 1.5, 2.2, 3.2, x, h, z, tan, ry).box(w + 2, .5, 3.8, x, h + 2.2, z, pale, ry); for (let q = 0; q < 6; q++) { const g = Math.PI * (q + .5) / 6, r = w / 2 - .75; k.box(r * .62, .5, 3, x + Math.cos(ry) * Math.cos(g) * r, h - 1.2 + (Math.sin(g) - 1) * r * .55, z - Math.sin(ry) * Math.cos(g) * r, pale, ry); } };
+  arch(0, 11, 17); for (let i = 0; i < 7; i++) for (const s of [-1, 1]) arch(s * (9.5 + i * 6.2), 6.2, 9.5);
+  k.cyl(1.6, .7, 2.2, 143, 20, 0, 0xa98d4f, 12); return { kit: k };
+}
 /** Neighborhood cinema front on Montana Avenue: canopy, lit letter boards and an upright. Shape and colours are this project's own approximation. */
 export function aero(y: number): Model {
   const k = new Kit(-34.17, y, -1709.04, Math.atan2(-.692, -.722)), W = 8.6, D = 2.3, cream = 0xeee6d2, blue = 0x2c4a63;

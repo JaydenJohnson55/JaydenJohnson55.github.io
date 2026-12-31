@@ -27,6 +27,16 @@ def sample(a, x, y):
     i = np.clip((np.asarray(x) - X0).astype(int), 0, W - 1); j = np.clip((Y1 - np.asarray(y)).astype(int), 0, H - 1)
     return a[j, i]
 
+def bowls(d, top):
+    """Open stadium bowls are filled in on the ground model. Their seats and sunken field are real ground, so they come from the lidar surface."""
+    for r in load("land_use", ["names", "class"]):
+        if r["class"] != "stadium" or "Coliseum" not in (name(r) or "") or r["g"].area < 5e4: continue
+        x0, y0, x1, y1 = map(int, r["g"].bounds); j0, j1, i0, i1 = int(Y1) - y1 - 5, int(Y1) - y0 + 5, x0 - int(X0) - 5, x1 - int(X0) + 5; g = d[j0:j1, i0:i1]; t = ndi.median_filter(np.where(top[j0:j1, i0:i1] < 0, g, top[j0:j1, i0:i1]), 7)
+        yy, xx = np.mgrid[y1 + 4.5:y1 + 4.5 - t.shape[0]:-1, x0 - 4.5:x0 - 4.5 + t.shape[1]][:, :t.shape[0], :t.shape[1]]; oval = ((xx - (E0 + 19071)) / 147) ** 2 + ((yy - (N0 - 531)) / 122) ** 2 < 1      # read off the scan; keeps the trees outside the gates out
+        t = np.minimum(t, 78.5); m = (np.abs(t - g) > 2.2) & oval; m = ndi.binary_opening(ndi.binary_closing(m, iterations=4), iterations=6); lab, n = ndi.label(m); big = np.argmax(ndi.sum(m, lab, range(1, n + 1))) + 1; m = ndi.binary_fill_holes(lab == big)
+        d[j0:j1, i0:i1] = np.where(m, ndi.gaussian_filter(t, .8), g); np.savez(WORK / "bowl.npz", m=m, t=t, x0=X0 + i0, y1=Y1 - j0); print("bowl:", name(r), int(m.sum()), "m2, from", round(float(t[m].min()), 1), "to", round(float(t[m].max()), 1), "m")
+    return d
+
 def lattice(d, st, segs):
     """4 m posts over the raster window; ocean floor is a synthetic gentle slope (no bathymetry source)."""
     f = np.where(d < -50, np.nan, d); bad = np.isnan(f)
@@ -242,6 +252,18 @@ def extend_bridges(segs, low, d):
         s["bridge"] = out
     print("bridge decks extended by", n, "m", flush=True)
 
+def unhide(t, y, jump=2.2, most=90):
+    """Where another deck passes overhead, lidar sees that one instead. No road jumps two metres between samples, so the hidden stretch is drawn straight between its two sides."""
+    y = y.copy(); n = len(y); i = 1
+    while i < n:
+        if y[i] - y[i - 1] > jump:
+            j = next((j for j in range(i + 1, n) if y[j] - y[i - 1] < jump and t[j] - t[i] < most), None)
+            if j is not None: y[i:j] = np.interp(t[i:j], [t[i - 1], t[j]], [y[i - 1], y[j]]); i = j
+            elif t[-1] - t[i] < most and i > 2: y[i:] = y[i - 1]; break
+        elif y[i - 1] - y[i] > jump and t[i] < most and n - i > 3 and np.all(np.abs(np.diff(y[i:min(n, i + 5)])) < jump): y[:i] = y[i]
+        i += 1
+    return y
+
 def decks(segs, low, lat, d1):
     """Bridges, elevated rail and stairs: ribbon with height measured from lidar minima along the way."""
     out = []
@@ -256,6 +278,7 @@ def decks(segs, low, lat, d1):
             z = np.where((z > 900) | (z < -5), np.nan, z); ty = terrain_y(lat, P[:, 0], P[:, 1])
             with np.errstate(all="ignore"): y = np.nanpercentile(z, 85 if thin else 60, axis=1)
             y = np.where(np.isnan(y), np.interp(t, t[~np.isnan(y)], y[~np.isnan(y)]) if (~np.isnan(y)).any() else ty, y)
+            if s["cls"] != "steps": y = unhide(t, y)
             k = 5 if n > 6 else 3; y = ndi.median_filter(y, k, mode="nearest"); y = ndi.uniform_filter1d(y, k, mode="nearest"); y = np.maximum(y, ty + 0.02)
             out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
     # Weld shared ends: bridge pieces meeting at one point must agree on height; free ends run 7 m onto solid ground.
@@ -351,13 +374,24 @@ def city_poles(fu, st):
 
 FUR = dict(street_lamp=0, traffic_signals=1, stop=2, bus_stop=3, bench=4, bicycle_parking=5, bicycle_rental=6, fire_hydrant=7, post_box=8, waste_basket=9, drinking_water=10, bollard=11, power_pole=12, utility_pole=12, fountain=13, lighting=0, picnic_table=4)
 
+def settle(bl):
+    """Two corrections once every building is known: nothing generic stands in a modelled stadium bowl, and small buildings on a campus, in a park or on the beach are not houses."""
+    f = WORK / "bowl.npz"
+    if f.exists():
+        z = np.load(f); m = z["m"]; x0, y1 = float(z["x0"]), float(z["y1"]); poly = shapely.unary_union([shapely.geometry.shape(q) for q, v in rasterio.features.shapes(m.astype(np.uint8), mask=m, transform=from_origin(x0, y1, 1, 1)) if v]).buffer(8); shapely.prepare(poly)
+        n = len(bl); bl = [b for b in bl if not poly.intersects(b["g"]) or poly.intersection(b["g"]).area < .3 * b["g"].area]; print(n - len(bl), "generic buildings removed from the stadium")
+    G = [r["g"] for t in ("land_use", "land") for r in load(t, ["class"]) if r["class"] in ("university", "college", "school", "park", "beach", "garden", "recreation_ground", "golf_course", "stadium") and r["g"].area > 2500]; T = shapely.STRtree(G); k = 0
+    for b in bl:
+        if b["sty"] in (0, 6, 8) and len(T.query(b["g"].representative_point(), predicate="within")): b["sty"] = 4; k += 1
+    print(k, "small buildings on campuses, in parks and on beaches are no longer drawn as houses or garages"); return bl
+
 if __name__ == "__main__":
     t0 = time.time(); st = study(); d = dem()
     z = np.load(WORK / "lidar.npz"); top, low, mult, cnt = z["top"], z["low"], z["mult"], z["cnt"]; low = np.where(low > 900, -999, low)
     dd = np.where(d < -50, 0, d)
-    segs = segments(low, None, st); L9 = np.where(low < -900, 9999, low); elevated_rail(segs, L9, dd); extend_bridges(segs, L9, dd); d = np.where(d < -50, d, repair_ground(segs, L9, dd)); dd = np.where(d < -50, 0, d); lat = lattice(d, st, segs)
+    segs = segments(low, None, st); L9 = np.where(low < -900, 9999, low); elevated_rail(segs, L9, dd); extend_bridges(segs, L9, dd); d = np.where(d < -50, d, repair_ground(segs, L9, dd)); dd = np.where(d < -50, 0, d); d = bowls(d, top); dd = np.where(d < -50, 0, d); lat = lattice(d, st, segs)
     dk = decks(segs, np.where(low < -900, 9999, low), lat, dd)
-    bl = buildings(low, dd, st, segs); tr = city_trees(trees(top, low, mult, cnt, dd, bl, segs, st), top, dd)
+    bl = settle(buildings(low, dd, st, segs)); tr = city_trees(trees(top, low, mult, cnt, dd, bl, segs, st), top, dd)
     fu = [(FUR[r["class"]], r["g"].centroid.x, r["g"].centroid.y) for r in load("infrastructure", ["class"]) if r["class"] in FUR and r["g"].geom_type in ("Point", "Polygon")]
     fu = city_poles(fu, st)
     pickle.dump(dict(segs=segs, decks=dk, blds=bl, trees=tr, furn=np.array(fu)), open(WORK / "features.pkl", "wb")); print(f"done {time.time()-t0:.0f}s")

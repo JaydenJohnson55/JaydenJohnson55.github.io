@@ -1,4 +1,4 @@
-<p>A 1:1 model of Santa Monica and Mar Vista that runs in a browser. One unit is one meter, and nothing is stretched to make it easier. You can walk, ride or drive every mapped street, search for a place and have it take you there, and one clock drives the sun, the moon and the weather. Move the time and you get that hour's measured weather or official forecast.</p>
+<p>A 1:1 model of parts of Los Angeles that runs in a browser: Santa Monica, Mar Vista, Westwood and UCLA, and USC with South Central. One unit is one meter, and nothing is stretched to make it easier. You can walk, bike, drive or take the Metro, type an address and land on its block, and one clock drives the sun, the moon and the weather. Move the time and you get that hour's measured weather or official forecast.</p>
 <figure>
   <img src="../assets/img/westside-city-hall.jpg" alt="A cyclist facing Santa Monica City Hall in the model" loading="lazy">
   <figcaption>City Hall. The footprint and height are measured. The windows and trim are a best guess.</figcaption>
@@ -11,17 +11,19 @@
 
 <h3>How it works</h3>
 <ul>
-  <li><b>The city comes from open data.</b> Streets and 43,806 building footprints come from OpenStreetMap through Overture Maps. Ground, roofs and heights come from US Geological Survey aerial lidar. About 34,000 trees come from the city's own inventory, with their species.</li>
+  <li><b>The city comes from open data.</b> Streets and about 133,000 building footprints come from OpenStreetMap through Overture Maps. Ground, roofs and heights come from US Geological Survey aerial lidar. About 34,000 trees come from the city's own inventory, with their species.</li>
   <li><b>The sky is calculated.</b> Sunrise and sunset land within a minute of the National Weather Service's own times for this spot, and sunset colors come from how air scatters light.</li>
   <li><b>The ground is photographed.</b> Public-domain aerial photos color the ground and roofs, and fill a satellite map and a view from above.</li>
-  <li><b>It streams.</b> The map is cut into 560 tiles that load around you, so you can start moving in seconds.</li>
-  <li><b>Robots test it.</b> Walkers, cyclists and drivers use the same physics as the player and cover every legal street and path. Bikes finish 17,424 of 17,430 segments. Cars are harder: 31,198 of 31,409 segments, and 18 of 20 long drives. Private roads and tunnels are left out.</li>
+  <li><b>It streams.</b> The map is cut into 1,554 tiles that load around you, so you can start moving in seconds.</li>
+  <li><b>Robots test it.</b> Walkers, cyclists and drivers use the same physics as the player and cover every legal street and path. ROBOTNUMBERS Private roads and tunnels are left out.</li>
 </ul>
 
 <h3>What broke, and what I changed</h3>
 <ul>
   <li><b>Bridges.</b> Aerial scans can't see the road under a bridge, so test riders fell through or got stuck. The fix rebuilds bridge decks from the raw scan and grades the road underneath.</li>
-  <li><b>Privacy.</b> An independent review found home businesses and health providers in the public listings. They're filtered out now, and homes never show an address.</li>
+  <li><b>Speed limits.</b> Checking the open map against Santa Monica's official list showed 555 of 1,939 street pieces with the wrong limit. The signs now use the city's numbers.</li>
+  <li><b>Simulated residents.</b> I had AI agents play six locals and report what annoyed them. They found a bike path cut in half under the pier, a settings panel phones could not close, and shops that shut years ago. Most of it is fixed.</li>
+  <li><b>Privacy.</b> An independent review found home businesses and health providers in the public listings. They're filtered out now, and homes never show an address. Address search stores block numbers, not a list of homes.</li>
 </ul>
 
 <h3>How accurate it is</h3>

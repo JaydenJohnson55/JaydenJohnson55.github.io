@@ -7,7 +7,8 @@ const PX = 512, LV = 10;
 export class Photos {
   private tex: THREE.DataArrayTexture | null = null; private at: THREE.DataTexture; private map: Uint8Array; private box: number[]; private slot = new Map<string, number>(); private free: number[] = []; private busy = new Set<string>(); private bad = new Set<string>(); private keys: Set<string>; bytes = 0; on = true;
   constructor(private r: THREE.WebGLRenderer, tiles: number[][], private base: string) {
-    const xs = tiles.map(t => t[0]), zs = tiles.map(t => t[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0 + 1, h = Math.max(...zs) - z0 + 1; this.box = [x0, z0, w, h]; this.keys = new Set(tiles.map(t => `${t[0]}_${t[1]}`)); this.map = new Uint8Array(w * h); this.at = new THREE.DataTexture(this.map, w, h, THREE.RedFormat); this.at.unpackAlignment = 1; this.at.needsUpdate = true; U.uPhotoAt.value = this.at; U.uPhotoBox.value.set(x0, z0, w, h); this.size(1);
+    if (!tiles.length) tiles = [[0, 0]];      // an area whose photos have not arrived
+    const xs = tiles.map(t => t[0]), zs = tiles.map(t => t[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0 + 1, h = Math.max(...zs) - z0 + 1; this.box = [x0, z0, w, h]; this.keys = new Set(tiles.length === 1 ? [] : tiles.map(t => `${t[0]}_${t[1]}`)); this.map = new Uint8Array(w * h); this.at = new THREE.DataTexture(this.map, w, h, THREE.RedFormat); this.at.unpackAlignment = 1; this.at.needsUpdate = true; U.uPhotoAt.value = this.at; U.uPhotoBox.value.set(x0, z0, w, h); this.size(1);
   }
   /** How many tiles to hold. Starts over, so call it only when the graphics setting changes. */
   size(n: number) {
