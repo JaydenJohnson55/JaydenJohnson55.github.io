@@ -24,6 +24,8 @@ export class Nav {
   }
   /** Cars use their own rule bits: private roads never carry CAR, tunnels and garage interiors are legal but have no modelled geometry. */
   static allowed(e: Edge, mode: NavMode, fwd = true) { if (mode === 'car') return !!(e.fl & EF.CAR) && !(e.fl & (EF.TUNNEL | EF.INDOOR)) && (fwd || !(e.fl & EF.ONEWAY_CAR)); return !(e.fl & (EF.TUNNEL | EF.PRIVATE | EF.INDOOR)) && !!(e.fl & (mode === 'bike' ? EF.BIKE : EF.WALK)) && (mode === 'walk' || fwd || !(e.fl & EF.ONEWAY)); }
+  /** Pieces the test robots could not get through (see qa/blocked.ts): [edge, 1 bike | 2 walk | 4 car, x, z of its start]. The position guards against stale lists. */
+  block(list: number[][]) { let n = 0; for (const [i, b, x, z] of list) { const e = this.edges[i]; if (!e || Math.abs(e.pts[0] - x) > 1 || Math.abs(e.pts[1] - z) > 1) continue; e.fl &= ~((b & 1 ? EF.BIKE : 0) | (b & 2 ? EF.WALK : 0) | (b & 4 ? EF.CAR : 0)); n++; } return n; }
   nearest(x: number, z: number, ok: (e: Edge) => boolean = () => true, rings = 3) {
     let best = -1, bd = 1e9, bx = 0, bz = 0, bk = 0; const cx = Math.floor(x / 64), cz = Math.floor(z / 64), seen = new Set<number>();
     for (let r = 0; r <= rings && (best < 0 || r <= Math.ceil(bd / 64)); r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;

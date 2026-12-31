@@ -1,0 +1,7 @@
+/** Explains every place the robots got stuck: what is there, and how high. tsx qa/stuck.ts */
+import fs from 'node:fs'; import { MSL } from '../src/world/format'; import { loadNav, loadWorld } from './load';
+const nav = loadNav(), { world } = loadWorld(), seen = new Set<string>(), T: Record<string, number> = {};
+for (const f of fs.readdirSync('qa/out')) { if (!/robot-(bike|walk)-\d+of12/.test(f)) continue; for (const q of JSON.parse(fs.readFileSync('qa/out/' + f, 'utf8')).fails) { const k = q.mode + q.edge; if (seen.has(k)) continue; seen.add(k); const [x, y, z] = q.at, e = nav.edges[q.edge], p = e.pts; let best = 1e9, dx = 1, dz = 0; for (let i = 0; i + 3 < p.length; i += 2) { const d = Math.hypot((p[i] + p[i + 2]) / 2 - x, (p[i + 1] + p[i + 3]) / 2 - z); if (d < best) { best = d; dx = p[i + 2] - p[i]; dz = p[i + 3] - p[i + 1]; } } const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; if (!q.fwd) { dx = -dx; dz = -dz; }
+  const h = [0, .5, 1, 1.5, 2, 3].map(s => world.surface(x + dx * s, z + dz * s, y, 2.5)?.y.toFixed(2) ?? 'none'), wall = [.4, .8, 1.2].some(s => world.resolve(x + dx * s, z + dz * s, y, .35, 1.7).hit) || world.crosses(x, z, x + dx * 1.6, z + dz * 1.6, y); const why = wall ? 'wall' : q.reason; T[why] = (T[why] ?? 0) + 1;
+  console.log(q.mode, q.edge, q.cls, e.name || '-', 'len', e.len.toFixed(0), 'fl', e.fl, 'at', x.toFixed(0), z.toFixed(0), 'y', y.toFixed(1), why, '| ahead', h.join(' '), '| ends', nav.nodes[e.a][2].toFixed(1), nav.nodes[e.b][2].toFixed(1)); } }
+console.log(T);

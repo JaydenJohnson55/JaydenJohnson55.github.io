@@ -144,7 +144,7 @@ function wallTop(c: Ctx, w: Wall) {
 }
 
 function roofs(c: Ctx) {
-  const { M, b, s, lvl } = c, m = (surf: number, fin = 0) => M.mat(b.sty, s, surf, fin); let chimney = b.sty === STY.HOUSE && ih(s, 5, 5) % 5 < 2, solar = b.sty === STY.HOUSE && ih(s, 6, 1) % 6 === 0;
+  const { M, b, s, lvl } = c, m = (surf: number, fin = 0) => M.mat(b.sty, s, surf, fin); let chimney = b.sty === STY.HOUSE && ih(s, 5, 5) % 5 < 2, solar = false;   // panels were guesses, and a guess on someone's roof looks like a fact
   for (const p of b.parts) if (p.roof) {
     const H = hull(p.roof), T = b.look === LOOK.SPANISH ? .1 : FASCIA; m(b.look === LOOK.SPANISH ? S.WOOD : S.TRIM);
     for (const q of H.slopes) { const n = q.p.length, [A, B] = q.p, dn = (v: V3): V3 => [v[0], v[1] - T, v[2]]; M.poly([dn(A), dn(B), B, A]); const u = q.p.map(dn); M.poly(n === 4 ? [u[1], u[0], u[3], u[2]] : [u[1], u[0], u[2]]); if (n === 4 && q.side) { if (rake(H, B, q.p[2])) M.poly([dn(B), dn(q.p[2]), q.p[2], B]); if (rake(H, A, q.p[3])) M.poly([dn(q.p[3]), dn(A), A, q.p[3]]); } }

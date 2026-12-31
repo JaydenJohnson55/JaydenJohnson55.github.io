@@ -1,10 +1,8 @@
-"""Study area: Santa Monica (OSM boundary r3353288) + Mar Vista + the ground between them.
+"""Study area: Santa Monica (OSM boundary r3353288), Mar Vista, West Los Angeles, the West LA VA campus and Westwood with UCLA, plus the ground between them.
 
-Mar Vista has no polygon in Overture/OSM and LA GeoHub was not reachable, so its edge is traced along
-the streets that commonly bound it (Walgrove, the Santa Monica line, National, I-405, Washington).
-Vertices are real street intersections computed from OSM geometry. Status: APPROXIMATE.
+Outside Santa Monica the outlines are LA County's Countywide Statistical Areas, fetched by s01c.
 """
-import math, functools
+import functools, json, math
 import numpy as np, pyarrow.parquet as pq, shapely
 from pyproj import Transformer
 from shapely.geometry import Polygon, box
@@ -20,17 +18,24 @@ def load(typ, cols=None):
 
 def name(r): return (r.get("names") or {}).get("primary")
 
-MAR_VISTA = Polygon([(365661, 3764029), (366588, 3765310), (367975, 3766052), (369022, 3764414), (369318, 3763951),
-                     (369460, 3763728), (368663, 3762810), (368075, 3762740), (366699, 3762288), (366421, 3762795), (365995, 3763484)])
+AREAS = {"mar_vista": "Los Angeles - Mar Vista", "west_la": "Los Angeles - West Los Angeles", "va": "Unincorporated - West LA", "westwood": "Los Angeles - Westwood"}
+
+@functools.lru_cache
+def communities():
+    out = {}; F = json.loads((RAW / "communities.json").read_text())["features"]
+    for k, label in AREAS.items():
+        g = [Polygon(r) for f in F if f["attributes"]["LABEL"] == label for r in f["geometry"]["rings"]]; assert g, label
+        out[k] = max((p.buffer(0) for p in shapely.get_parts(shapely.unary_union([p.buffer(0) for p in g]))), key=lambda p: p.area)
+    return out
 
 @functools.lru_cache
 def study():
     sm = next(r["g"] for r in load("division_area", ["names", "subtype"]) if name(r) == "Santa Monica" and r["subtype"] == "locality")
     ocean = shapely.unary_union([r["g"] for r in load("water", ["subtype"]) if r["subtype"] == "ocean" and r["g"].area > 0])
     land = sm.difference(ocean)
-    core = shapely.unary_union([land, MAR_VISTA])
+    core = shapely.unary_union([land, *communities().values()])
     joined = core.buffer(250).buffer(-200)          # closes the gap at the city line, adds a 50 m margin
-    return dict(sm=sm, sm_land=land, mv=MAR_VISTA, ocean=ocean, area=joined)
+    return dict(sm=sm, sm_land=land, mv=communities()["mar_vista"], ocean=ocean, area=joined)
 
 def tile_box(tx, tz):
     """World tile (tx, tz): x east, z SOUTH."""

@@ -35,7 +35,10 @@ def cut(k):
         if (t[0] // 4, t[1] // 4) == (x, z): i, j = (t[0] - x * 4) * 512, (t[1] - z * 4) * 512; Image.fromarray(im[j:j + 512, i:i + 512]).save(DST / f"{t[0]}_{t[1]}.webp", quality=74, method=5)
     return x, z, np.asarray(Image.fromarray(im).resize((410, 410), Image.LANCZOS))
 def tiles():
-    DST.mkdir(exist_ok=True); K = sorted({(t[0] // 4, t[1] // 4) for t in M["tiles"]}); x0, z0, x1, z1 = M["map"]; s = 2.5
+    # Blocks the photo service would not deliver keep the coarse wide photo; the app is told which tiles those are.
+    DST.mkdir(exist_ok=True); K = sorted({(t[0] // 4, t[1] // 4) for t in M["tiles"]}); gone = {k for k in K if not ok(SRC / f"b_{k[0]}_{k[1]}.jpg")}; K = [k for k in K if k not in gone]
+    M["nophoto"] = [f"{t[0]}_{t[1]}" for t in M["tiles"] if (t[0] // 4, t[1] // 4) in gone]; (OUT / "manifest.json").write_text(json.dumps(M, separators=(",", ":"))); print(len(gone), "blocks missing,", len(M["nophoto"]), "tiles")
+    x0, z0, x1, z1 = M["map"]; s = 2.5
     w = Image.open(SRC / "wide.jpg").convert("RGB"); b = M["backdrop"]; W = Image.fromarray(grade(np.asarray(w))); W.resize((2048, 2048), Image.LANCZOS).save(DST / "wide.webp", quality=72, method=6)
     p = w.width / (b["step"] * (b["w"] - 1)); q = w.height / (b["step"] * (b["h"] - 1)); city = W.crop((int((x0 - b["x"]) * p), int((z0 - b["z"]) * q), int((x1 - b["x"]) * p), int((z1 - b["z"]) * q))).resize((int((x1 - x0) / s), int((z1 - z0) / s)), Image.LANCZOS)
     with ProcessPoolExecutor(3) as ex:

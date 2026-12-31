@@ -11,7 +11,7 @@ from config import *
 from area import load, name, study, tiles, tile_box
 from buildings import buildings
 
-X0, Y0, X1, Y1 = 359424, 3761408, 371200, 3769088
+X0, Y0, X1, Y1 = WINDOW
 W, H = X1 - X0, Y1 - Y0
 TF = from_origin(X0, Y1, 1, 1)
 MSL = 0.8                      # mean sea level in NAVD88 at Santa Monica (NOAA 9410840), rounded

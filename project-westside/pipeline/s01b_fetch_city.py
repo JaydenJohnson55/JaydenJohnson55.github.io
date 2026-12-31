@@ -8,7 +8,7 @@ from config import *
 BASE = "https://gis.santamonica.gov/server/rest/services"
 LAYERS = {"city_trees": ("Trees/MapServer/0", "objectid,commonname,botanicalname,dbh,height,location_type,canopy_spread__ft_"),
           "city_bike": ("Bike_Network/MapServer/1", "objectid,street,class,class_type,traveldir,protect_bar,green_paint"), "city_signals": ("Traffic_Signals/MapServer/0", "objectid,pole_type,pole_usage,arm_length,arm_type,pole_heigh"),
-          "city_meters": ("Parking_Meters_Updates_2026/MapServer/1", "objectid"), "city_boundary": ("City_Boundary/MapServer/0", "objectid")}
+          "city_meters": ("Parking_Meters_Updates_2026/MapServer/1", "objectid"), "city_boundary": ("City_Boundary/MapServer/0", "objectid"), "city_speed": ("Speed_Limits/MapServer/0", "objectid,fullname,type,speed,jurisd")}
 def get(url, **p):
     for k in range(4):
         r = requests.get(url, params=dict(p, f="json"), timeout=60)

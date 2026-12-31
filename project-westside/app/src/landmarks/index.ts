@@ -39,6 +39,7 @@ const DEFS: Def[] = [
   { name: 'Santa Monica College sign', x: 2354.2, z: 115.2, basis: EST, make: y => T.collegeSign(y(2354.2, 115.2)) },
   { name: 'Barker Hangar roof', x: 4167.4, z: 252.3, basis: 'position: OSM/Overture footprint, lidar height; form: approximate', make: () => T.hangar() },
   { name: 'Mar Vista neighborhood sign', x: 5862, z: 1342.5, basis: EST, make: y => T.marVista(y(5862, 1342.5)) },
+  { name: 'Aero Theatre marquee', x: -34.17, z: -1709.04, basis: 'position: business listing on the surveyed wall; form: approximate', make: y => T.aero(y(-37, -1712)) },
   ...LIFEGUARD.map(([x, z], i): Def => ({ name: x === 694 ? 'Lifeguard Tower 26' : `Lifeguard tower (unmapped, ${i + 1})`, x, z, basis: x === 694 ? OSM : 'position: approximate, spaced about 270 m; form: approximate', make: y => T.lifeguard(x, z, y(x, z)) })),
 ];
 export const LANDMARK_INFO: LandmarkInfo[] = [

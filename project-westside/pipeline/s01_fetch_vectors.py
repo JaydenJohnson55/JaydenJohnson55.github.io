@@ -6,7 +6,7 @@ from config import *
 
 TYPES = {"transportation": ["segment", "connector"], "buildings": ["building", "building_part"],
          "places": ["place"], "base": ["infrastructure", "land", "land_use", "water"],
-         "divisions": ["division_area"]}
+         "divisions": ["division_area", "division"]}
 kw = {}
 if os.environ.get("HTTPS_PROXY"): kw["proxy_options"] = os.environ["HTTPS_PROXY"]
 if os.environ.get("SSL_CERT_FILE"): fs.initialize_s3(fs.S3LogLevel.Off); kw["tls_ca_file_path"] = os.environ["SSL_CERT_FILE"]

@@ -1,5 +1,5 @@
 """Building reconstruction: footprint + lidar -> base, massing parts, roof shape, style. Owned by the building engineer."""
-import hashlib
+import os, hashlib
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np, rasterio.features, shapely
@@ -8,7 +8,7 @@ from shapely.geometry import Polygon
 from config import *
 from area import load, name, tile_box, tiles
 
-X0, Y0, X1, Y1 = 359424, 3761408, 371200, 3769088
+X0, Y0, X1, Y1 = WINDOW
 W, H = X1 - X0, Y1 - Y0
 
 STY = dict(house=0, apartment=1, retail=2, office=3, civic=4, industrial=5, garage=6, pier=7, shed=8)
@@ -265,6 +265,11 @@ def mass(args):
     return base, out, "lidar", g
 
 ROOF = dict(flat="flat", hipped="hip", half_hipped="hip", pyramidal="hip", gabled="gable", saltbox="gable", skillion="shed")
+def mass_or_estimate(args):
+    """A few outlines hold no usable roof measurements. They get one flat block at the mapped or typical height, flagged as an estimate."""
+    try: return mass(args)
+    except (ValueError, IndexError):
+        g, lo, d, _, _, osmh, small, _, _ = args; gnd = float(np.median(d)); return float(d.min()), [(g, gnd + (osmh or (3.5 if small else 5)), 0, None)], "osm" if osmh else "default", g
 MATERIAL = dict(brick=1, concrete=2, wood=3, metal=4, glass=5, stone=6, plaster=7, stucco=7)
 def attributes(r, sd):
     """Seed column: bits 0-7 random, 8-13 mapped storeys, 14-17 mapped facade material, 18-26 mapped facade colour (3 bits a channel), 27 colour present."""
@@ -290,7 +295,7 @@ def buildings(low, d1, st, segs):
             oh = r["height"] or (r["num_floors"] * 3.3 if r["num_floors"] else None)
             sub = r["subtype"]; small = sub in (None, "residential", "outbuilding") and (r["class"] not in ("apartments", "parking") or g.area < 260)
             jobs.append((g, np.array(low[j:j + h, i:i + w]), np.array(d1[j:j + h, i:i + w]), ox, oy, oh, small, ROOF.get(r["roof_shape"]), bparts.get(r["id"]))); keep.append((r, g))
-    with ProcessPoolExecutor(4) as ex: res = list(ex.map(mass, jobs, chunksize=200))
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as ex: res = list(ex.map(mass_or_estimate, jobs, chunksize=200))
     out = []; src = defaultdict(int); diff = []
     for (r, _), (base, parts, hs, g) in zip(keep, res):
         h = max(p[1] + p[2] for p in parts) - base; src[hs] += 1

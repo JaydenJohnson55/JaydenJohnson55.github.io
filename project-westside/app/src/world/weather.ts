@@ -61,7 +61,7 @@ export function localTime(d = new Date()) {
 }
 
 export class Weather {
-  group = new THREE.Group(); choice: Choice = 'live'; now: Conditions = { ...PRESET.clear }; failed = false; at = 0; onChange?: () => void; private goal: Conditions = { ...PRESET.clear }; private live: Conditions | null = null; private line: Point[] = []; private lineAt = -1e9; /** The moment on screen; null means right now. */ when: number | null = null; kind: 'now' | 'measured' | 'forecast' | 'none' = 'now'; private key = ''; private rain: THREE.LineSegments; private mat: THREE.LineBasicMaterial; private last = -1e9; private busy = false; private first = true;
+  group = new THREE.Group(); choice: Choice = 'live'; now: Conditions = { ...PRESET.clear }; failed = false; at = 0; onChange?: () => void; goal: Conditions = { ...PRESET.clear }; private live: Conditions | null = null; private line: Point[] = []; private lineAt = -1e9; /** The moment on screen; null means right now. */ when: number | null = null; kind: 'now' | 'measured' | 'forecast' | 'none' = 'now'; private key = ''; private rain: THREE.LineSegments; private mat: THREE.LineBasicMaterial; private last = -1e9; private busy = false; private first = true;
   constructor() {
     const n = 2600, p = new Float32Array(n * 6), s = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = Math.random() * 40, y = Math.random() * 20, z = Math.random() * 40; p.set([x, y, z, x, y, z], i * 6); s[i * 2 + 1] = 1; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('tip', new THREE.BufferAttribute(s, 1)); this.mat = new THREE.LineBasicMaterial({ color: 0xc9d6df, transparent: true, opacity: 0, depthWrite: false });
@@ -79,7 +79,7 @@ export class Weather {
     if (Date.now() - this.lineAt > 18e5) { const l = await fetchTimeline(); if (l.length) { this.line = l; this.lineAt = Date.now(); this.pick(); this.onChange?.(); } } this.busy = false;
   }
   /** One line for the screen. */
-  label(us = true) { const g = this.goal, t = g.tempC; if (this.choice === 'live' && this.when !== null && this.kind === 'none') return this.lineAt < 0 && !this.failed ? '' : 'no weather record for this hour'; if (this.choice === 'live' && this.when === null && !this.live) return this.failed ? 'Live weather unavailable' : ''; return (t === null ? '' : us ? `${Math.round(t * 1.8 + 32)}°F, ` : `${Math.round(t)}°C, `) + (t === null ? g.text : g.text.toLowerCase()); }
+  label(us = true) { const g = this.goal, t = g.tempC; if (this.choice === 'live' && this.when !== null && this.kind === 'none') return this.lineAt < 0 && !this.failed ? '' : 'no weather record for this hour'; if (this.choice === 'live' && this.when === null && !this.live) return this.failed ? 'Live weather unavailable' : ''; return (t === null ? '' : us ? `air ${Math.round(t * 1.8 + 32)}°F, ` : `air ${Math.round(t)}°C, `) + (t === null ? g.text : g.text.toLowerCase()); }
   update(dt: number, now: number, cam: THREE.Vector3) {
     if (this.choice === 'live' && !this.busy && now - this.last > (this.failed ? 12e4 : 6e5) && !document.hidden) { this.last = now; void this.refresh(); }
     this.pick(); const k = Math.min(1, dt * (this.when === null ? .5 : 1.6)), a = this.now, b = this.goal; for (const q of ['cover', 'fog', 'rain', 'wind'] as const) a[q] += (b[q] - a[q]) * k; a.dir = b.dir;

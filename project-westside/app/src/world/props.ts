@@ -22,7 +22,7 @@ function leafTexture() {
   const px = (x: number, y: number, v: number) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255; };
   for (let i = 0; i < W * H; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 165; }
   const leaf = (x: number, y: number, a: number, l: number, w: number, v: number, x1: number) => { const c = Math.cos(a), q = Math.sin(a); for (let t = -l; t <= l; t += .5) { const b = w * Math.sqrt(Math.max(0, 1 - (t / l) ** 2)); for (let k = -b; k <= b; k += .5) { const X = x + c * t - q * k, Y = y + q * t + c * k; if (X >= x1 && X < x1 + 254) px(X, Y, Math.max(70, Math.min(255, v + (Math.abs(k) < .6 ? 22 : 0) - (k > 0 ? 16 : 0)))); } } };
-  for (let i = 0; i < 620; i++) { const a = rnd() * 6.28, R = Math.sqrt(rnd()) * 114, x = 130 + Math.cos(a) * R, y = 130 + Math.sin(a) * R; if (x < 30 && y < 30) continue; leaf(x, y, a + (rnd() - .5) * 2.2, 5 + rnd() * 5, 2 + rnd() * 1.7, 150 + rnd() * 90, 2); }
+  for (let i = 0; i < 620; i++) { const a = rnd() * 6.28, R = Math.sqrt(rnd()) * 96, x = 130 + Math.cos(a) * R, y = 130 + Math.sin(a) * R; if (x < 30 && y < 30) continue; leaf(x, y, a + (rnd() - .5) * 2.2, 5 + rnd() * 5, 2 + rnd() * 1.7, 150 + rnd() * 90, 2); }
   for (let i = 0; i < 62; i++) { const t = i / 61, x = 262 + t * 226, L = 22 + 92 * Math.pow(Math.sin(Math.min(1, t * 1.04 + .1) * 3.0), .7); for (const q of [-1, 1]) for (let k = 0; k < L; k += .4) { const w = 2.4 * (1 - k / L) + .7; for (let m = -w; m < w; m += .5) px(x + k * .55 + m, 128 + q * (k * .98 + 1), 150 + 70 * (1 - k / L) + 24 * ((i * 7 + (q > 0 ? 3 : 0)) % 5) / 5); } } for (let x = 258; x < 504; x++) for (let y = -2; y <= 2; y++) px(x, 128 + y, 205);
   for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) px(x, y, 255);
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -32,7 +32,7 @@ const PLAIN = [.02, .04]; const plain = (g: G) => { const n = g.attributes.posit
 function sprays(clumps: number[][], per: number, size: number, aspect: number, seed = 1): G {
   const P: number[] = [], N: number[] = [], C: number[] = [], T: number[] = []; let s = seed * 7919 + 13; const rnd = () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296, v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), o = new THREE.Vector3();
   for (const [cx, cy, cz, rx, ry] of clumps) for (let i = 0, n = Math.round(per * rx * rx * 2.2) + 5; i < n; i++) {
-    const y = 1 - 1.72 * (i + .5) / n, th = i * 2.39996 + rnd(), q = Math.sqrt(1 - y * y), k = .70 + .36 * rnd(); v.set(Math.cos(th) * q, y, Math.sin(th) * q); o.set(cx + v.x * rx * k, cy + v.y * ry * k, cz + v.z * rx * k);
+    const y = 1 - 1.72 * (i + .5) / n, th = i * 2.39996 + rnd(), q = Math.sqrt(1 - y * y), k = .66 + .29 * rnd(); v.set(Math.cos(th) * q, y, Math.sin(th) * q); o.set(cx + v.x * rx * k, cy + v.y * ry * k, cz + v.z * rx * k);
     a.set(rnd() - .5, (rnd() - .5) * .8, rnd() - .5).cross(v).normalize(); b.copy(v).multiplyScalar(.75).add(new THREE.Vector3(rnd() - .5, rnd() - .5, rnd() - .5)).cross(a).normalize(); const z = size * (.75 + .5 * rnd()), sh = (.52 + .48 * Math.max(0, Math.min(1, (v.y * k + 1) / 1.7))) * (.82 + .3 * rnd()) * (.72 + .28 * k);
     const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([m, w]) => [o.x + (a.x * m + b.x * w) * z, o.y + (a.y * m + b.y * w) * z / aspect, o.z + (a.z * m + b.z * w) * z]), t = [[.01, .02], [.49, .02], [.49, .98], [.01, .98]], nn = [v.x * .9, v.y * .75 + .45, v.z * .9], l = Math.hypot(...nn); for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...c[j]); T.push(...t[j]); N.push(nn[0] / l, nn[1] / l, nn[2] / l); C.push(sh, sh, sh); }
   }
@@ -74,14 +74,23 @@ treeMat.onBeforeCompile = s => { Object.assign(s.uniforms, { uTime: U.uTime, uWi
 #endif
 #include <project_vertex>`); };
 export const propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** Traffic signals. Lamp colours above 5 mark the lenses; `sig` holds the timing of the junction, so a light shows what the simulated cars obey. */
+export const sigMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+sigMat.onBeforeCompile = s => { s.uniforms.uSig = U.uSig; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 sig; uniform float uSig; varying vec3 vLens;').replace('#include <color_vertex>', `#include <color_vertex>
+vLens=vec3(0.); if(max(max(color.r,color.g),color.b)>5.){ float Y=3.2, R=1.8, q=mod(uSig+sig.z,max(1.,sig.x+sig.y+2.*(Y+R))), t=sig.w>.5?q-sig.x-Y-R:q, g=sig.w>.5?sig.y:sig.x; int st=(t<0.||t>=g+Y)?0:t<g?1:2; bool on=sig.x>.5&&(color.r>5.&&color.g<1.?st==0:color.r>5.?st==2:st==1); vec3 c=color.r>5.&&color.g<1.?vec3(1.,.05,.03):color.r>5.?vec3(1.,.55,.05):vec3(.05,1.,.45); vLens=on?c*c*1.25:vec3(0.); vColor.rgb=c*.10; }`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLens;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vLens;'); };
+const lens = (x: number, y: number) => [-1, 1].flatMap(f => [0, 1, 2].map(i => { const g = tint(at(new THREE.CircleGeometry(.115, 12), x, y + .3 - i * .3, f * .158, 0, f < 0 ? Math.PI : 0), 0xffffff), c = g.attributes.color as THREE.BufferAttribute, v = [[9, 0, 0], [9, 9, 0], [0, 9, 0]][i]; for (let k = 0; k < c.count; k++) c.setXYZ(k, v[0], v[1], v[2]); return g; }));
 export const lampMat = new THREE.MeshBasicMaterial({ color: 0xffdca0 });
 
 const POLE = 0x3d4a4c, STEEL = 0x8c9396;
 /** Local +x faces the road. Index = furniture kind in the tile file. */
+/** Block letters on a 3 x 5 grid, facing +z. */
+const GLYPH: Record<string, string> = { S: '111100111001111', T: '111010010010010', O: '111101101101111', P: '111101111100100' };
+const word = (t: string, y: number, h: number, z: number) => { const c = h / 5, w = c * 3, gap = c * 1.1, all = t.length * w + (t.length - 1) * gap, o: G[] = []; [...t].forEach((l, i) => { for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) if (GLYPH[l][r * 3 + k] === '1') o.push(tint(at(new THREE.PlaneGeometry(c * 1.02, c * 1.02), -all / 2 + i * (w + gap) + (k + .5) * c, y + h / 2 - (r + .5) * c, z), 0xf4f4f0)); }); return o; };
 export const FURNITURE: G[] = [
   M([cyl(.06, .1, 7.2, 0, 0, 0, POLE), box(2, .08, .08, 1, 7.2, 0, POLE), box(.6, .12, .25, 2, 7.15, 0, 0xd8d3c4)]),                             // street lamp
-  M([cyl(.08, .12, 5.6, 0, 0, 0, POLE), box(4.6, .1, .1, 2.3, 5.5, 0, POLE), box(.32, .95, .3, 4.4, 5.2, 0, 0x191b1c), box(.32, .95, .3, .22, 3.1, 0, 0x191b1c)]),
-  M([cyl(.03, .03, 2.2, 0, 0, 0, STEEL), tint(at(new THREE.CylinderGeometry(.38, .38, .03, 8), 0, 2.25, 0, Math.PI / 2, Math.PI / 8, 0).rotateY(0), 0xa81d1d)]),
+  M([cyl(.08, .12, 5.6, 0, 0, 0, POLE), box(4.6, .1, .1, 2.3, 5.5, 0, POLE), box(.34, .98, .3, 4.4, 5.2, 0, 0x191b1c), box(.34, .98, .3, .22, 3.1, 0, 0x191b1c), ...lens(4.4, 5.2), ...lens(.22, 3.1)]),
+  M([cyl(.03, .03, 2.2, 0, 0, 0, STEEL), tint(at(new THREE.CylinderGeometry(.4, .4, .024, 8), 0, 2.25, 0, Math.PI / 2, Math.PI / 8, 0), 0xf2f2ee), tint(at(new THREE.CylinderGeometry(.37, .37, .034, 8), 0, 2.25, 0, Math.PI / 2, Math.PI / 8, 0), 0xb3161b), ...word('STOP', 2.25, .24, .019), tint(at(new THREE.CylinderGeometry(.395, .395, .01, 8), 0, 2.25, -.018, Math.PI / 2, Math.PI / 8, 0), 0x8d9396)]),
   M([cyl(.04, .04, 2.6, 0, 0, 0, STEEL), box(.04, .6, .45, 0, 2.4, .2, 0x1f5fa5)]),
   M([box(.45, .06, 1.7, 0, .45, 0, 0x7b5a3c), box(.06, .4, 1.7, -.22, .7, 0, 0x7b5a3c), box(.4, .44, .07, 0, .22, .65, POLE), box(.4, .44, .07, 0, .22, -.65, POLE)]),
   M([-.8, 0, .8].map(z => tint(at(new THREE.TorusGeometry(.38, .025, 4, 10, Math.PI), 0, .42, z), STEEL)).concat([-.8, 0, .8].flatMap(z => [cyl(.025, .025, .42, .38, 0, z, STEEL, 4), cyl(.025, .025, .42, -.38, 0, z, STEEL, 4)]))),

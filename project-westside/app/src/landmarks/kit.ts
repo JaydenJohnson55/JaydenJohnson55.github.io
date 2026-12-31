@@ -8,6 +8,7 @@ export const lit = new THREE.MeshLambertMaterial({ vertexColors: true, side: THR
 /** Unlit, additive-looking bulbs. Hidden by day. */
 export const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const bulbs = new THREE.PointsMaterial({ color: 0xffd9a0, size: .14, sizeAttenuation: true });
+bulbs.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if(length(gl_PointCoord-.5)>.5) discard;'); };
 /** Sign faces, lit from within after dark. */
 export const signs = new Set<THREE.MeshLambertMaterial>();
 

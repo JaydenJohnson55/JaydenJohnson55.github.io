@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PHOTO, SKYDEF, SKYREF } from './shade';
 
 /** Shared uniforms, updated once per frame. */
-export const U = { uNight: { value: 0 }, uTime: { value: 0 }, uDetail: { value: 1 }, uWet: { value: 0 }, uWindV: { value: new THREE.Vector2(2, 0) },
+export const U = { uNight: { value: 0 }, uTime: { value: 0 }, uSig: { value: 0 }, uDetail: { value: 1 }, uWet: { value: 0 }, uCold: { value: 0 }, uBrolly: { value: 0 }, uWindV: { value: new THREE.Vector2(2, 0) },
   uSky: { value: null as THREE.Texture | null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color(.5, .6, .7) }, uSunCol: { value: new THREE.Color() }, uCover: { value: 0 }, uAir: { value: 1 / 12000 }, uAbove: { value: 0 },
   uPhoto: { value: null as THREE.Texture | null }, uPhotoAt: { value: null as THREE.Texture | null }, uPhotoBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 
@@ -30,8 +30,8 @@ export function groundMaterial(marks = false) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 a; flat varying vec4 vA; varying vec2 vK; varying vec3 vW;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvA=a; vK=a.yz/255.; vW=(modelMatrix*vec4(position,1.)).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vK; varying vec3 vW; uniform float uDetail,uWet,uNight,uAbove; uniform sampler2D uSurf; float gBump=0.; float gAlpha=1.;\n${NOISE}\n${SKYDEF}\n${SKYREF}\n${PHOTO}
 /* The drawn surface up close, the photograph further away. Up close the photograph still sets the overall tone, so real patches, worn lanes and dry lawns show. */
-vec3 real(vec3 c,float k,vec2 p,float dist){ if(k>=16.&&k!=20.) return c; vec4 h=photo(p,0.); if(h.a<.5) return c; float road=(k==1.||k==12.)?1.:0.; if(uDetail<.5) return mix(c,h.rgb,max(smoothstep(12.,90.,dist)*(road>.5?.62:.86),uAbove*.97)); if(uAbove>.98) return h.rgb; float fk=smoothstep(28.,120.,dist)*(road>.5?.62:.86); if(dist>125.) return mix(c,h.rgb,max(fk,uAbove*.97)); vec3 b=photo(p,4.).rgb; float lb=dot(b,vec3(.3,.55,.15)), lc=dot(c,vec3(.3,.55,.15)); vec3 tone=clamp(b/max(lc,.02),vec3(.62),vec3(1.5)); float green=(k==3.||k==8.||k==9.||k==15.)?1.:0.;
-  vec3 near=c*mix(vec3(1.),mix(vec3(clamp(lb/max(lc,.02),.7,1.35)),tone,.45+.3*green),road>.5?.30:.55); return mix(near,h.rgb,max(fk,uAbove*.97)); }
+vec3 real(vec3 c,float k,vec2 p,float dist){ if(k>=16.&&k!=20.) return c; vec4 h=photo(p,0.); if(h.a<.5) return c; float road=(k==1.||k==12.)?1.:0.; if(uDetail<.5) return mix(c,h.rgb,max(smoothstep(30.,150.,dist)*(road>.5?.62:.86),uAbove*.97)); if(uAbove>.98) return h.rgb; float fk=smoothstep(55.,200.,dist)*(road>.5?.62:.86); if(dist>205.) return mix(c,h.rgb,max(fk,uAbove*.97)); vec3 b=photo(p,4.).rgb; float lb=dot(b,vec3(.3,.55,.15)), lc=dot(c,vec3(.3,.55,.15)); vec3 tone=clamp(b/max(lc,.02),vec3(.62),vec3(1.5)); float green=(k==3.||k==8.||k==9.||k==15.)?1.:0.;
+  vec3 near=c*mix(vec3(1.),mix(vec3(clamp(lb/max(lc,.02),.7,1.35)),tone,.45+.3*green),road>.5?.30:k==7.?.80:.60); return mix(near,h.rgb,max(fk,uAbove*.97)); }
 vec4 tx(vec2 p){ return texture2D(uSurf,p); }
 float line(float d,float w){ float a=fwidth(d)+1e-5; return (1.-smoothstep(w,w+a,abs(d)))*clamp(w*2./a+.15,0.,1.); }
 float joint(float x,float w){ return line(abs(fract(x-.5)-.5),w); }
@@ -67,6 +67,8 @@ vec3 groundColor(float c, vec2 p, float dist){
   if(c==4.) return vec3(.60,.495,.35)*(.86+.2*big+.12*(mid-.5)+.05*sin(p.x*2.1+mid*9.)*near+.22*(fine-.5));
   if(c==5.) return concrete(p,q,near,3.6,vec3(.30,.292,.275));
   if(c==6.) return asphalt(p,q,near,.6);
+  /* Patterned brick belongs to the Third Street Promenade. Other plazas and campus walks are plain concrete. */
+  if(c==7.&&(p.x<-440.||p.x>70.||p.y<-250.||p.y>270.)) return concrete(p,q,near,2.44,vec3(.43,.39,.335));
   if(c==7.) { vec2 b=q/vec2(.2,.1); b.x+=.5*mod(floor(b.y),2.); float t=h21(floor(b)), P=step(.5,fract((floor(q.x/3.6)+floor(q.y/3.6))*.5)); vec3 k=mix(vec3(.40,.30,.235),vec3(.39,.36,.32),P)*(.86+.24*mix(.5,t,near)+.2*(big-.5)+.12*(fine-.5)); float j=max(joint(b.x,.018),joint(b.y,.035)); return k*(1.-.35*j*near)*(1.-.22*max(joint(q.x/3.6,.008),joint(q.y/3.6,.008))); }
   if(c==8.) return grass(p,near,vec3(.075,.145,.035),vec3(.13,.19,.055));
   if(c==9.) return grass(p,near,vec3(.19,.16,.085),vec3(.12,.135,.05));

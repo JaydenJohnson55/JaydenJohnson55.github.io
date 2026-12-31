@@ -46,6 +46,7 @@ def main():
     t0 = time.time(); F = pickle.load(open(WORK / "features.pkl", "rb")); st = study(); area = st["area"]; shapely.prepare(area); lat = np.load(WORK / "lattice.npy")
     B = [b for b in F["blds"] if not b["open"]]; G = [b["g"] for b in B]; BT = shapely.STRtree(G)
     S = [s for s in F["segs"] if s["name"] and s["cls"] not in ("rail", "footway", "steps", "service") and not s["bridge"]]; SG = [s["g"] for s in S]; RT = shapely.STRtree(SG); SK = [key(s["name"]) for s in S]
+    WAYS = {k: shapely.unary_union([g for g, q in zip(SG, SK) if q == k]) for k in set(SK)}
     MAIN = {key(s["name"]) for s in S if s["cls"] in ("primary", "secondary")}
     info = {r["id"]: r for r in load("building", ["id", "subtype", "class", "num_floors"])}
     house = [(info.get(b["id"]) or {}).get("class") in ("house", "detached", "semidetached_house", "terrace", "garage", "garages", "shed", "bungalow") for b in B]
@@ -65,6 +66,9 @@ def main():
         walls[i] = out; return out
 
     seen = defaultdict(list); put = defaultdict(list); cnt = Counter()
+    # Chains that no longer have any stores, still present in the listings.
+    GONE = re.compile(r"shophouse|barneys new york|three twins|\bivivva\b|^the body shop|^fred segal", re.I)
+    UP = re.compile(r"(?:\bste\.?|\bsuite|\bunit|#|\bfl\.?|\bfloor)\s*#?\s*(?:[2-9]\d\d|1\d{3}|[2-9](?:nd|rd|th)|ph)\b|\b(?:[2-9](?:nd|rd|th))\s+(?:fl|floor)\b|penthouse", re.I)
     rows = sorted(load("place", ["names", "basic_category", "confidence", "sources", "operating_status", "addresses"]), key=lambda r: -(r["confidence"] or 0))
     for r in rows:
         n = name(r); c = CAT.get(r["basic_category"])
@@ -84,14 +88,20 @@ def main():
                 t = float(np.clip((p - a) @ u, .8, L - .8)); q = a + u * t; cost = np.hypot(*(p - q)) + d0 * 2 + (0 if sk and sk in hit else 12 if hit else 40) + (6 if L < 5 else 0)
                 if best is None or cost < best[0]: best = (cost, i, w, t)
         if best is None or best[0] > 75: cnt["no street wall"] += 1; continue
+        if GONE.search(n): cnt["chain has closed"] += 1; continue
+        # A listing whose address names a street several blocks away has been put in the wrong place.
+        if sk and sk in WAYS and WAYS[sk].distance(Point(p)) > 160: cnt["far from its own street"] += 1; continue
         # A listing on a house is shown only on a main street, where houses are often shops.
         if B[best[1]]["sty"] in (0, 8) and not walls[best[1]][best[2]][4] & MAIN: cnt["at a house"] += 1; continue
-        seen[k].append(p); put[best[1], best[2]].append((best[3], n, c, r["confidence"], ad)); cnt["placed"] += 1
+        seen[k].append(p); put[best[1], best[2]].append((best[3], n, c, r["confidence"], ad, r["basic_category"])); cnt["placed"] += 1
 
     signs = []; biz = []
     for (i, w), L in put.items():
         a, u, ln, nn, hit, lim = walls[i][w]; L.sort(key=lambda s: -s[3]); room = ln - .5; wid = lambda s: min(9., max(2.4, .36 * len(s[1]) + .7)); keep = []; used = 0
+        campus = (info.get(B[i]["id"]) or {}).get("class") in ("university", "college") or "University" in (B[i]["name"] or "")
         for s in L:
+            if campus or ":" in s[1] or s[1] == "Aero Theatre": cnt["no storefront sign here"] += 1; continue
+            if UP.search(s[4]): cnt["upstairs, no storefront sign"] += 1; continue
             if used + 2.6 <= room: keep.append(s); used += 2.6
         cnt["listed without a sign"] += len(L) - len(keep); keep.sort(); W = np.array([wid(s) for s in keep]); W = np.maximum(np.minimum(W, 2.4), W * min(1, (room - .2 * len(keep)) / W.sum())) if len(W) else W
         x = np.array([s[0] for s in keep]); lo = .25
@@ -103,16 +113,22 @@ def main():
             q = a + u * X + nn * .16; g = float(terrain_y(lat, q[:1] + nn[:1], q[1:] + nn[1:])[0]); y = min(g + 3.7, top - .55)
             if y < g + 2.75: cnt["wall too low"] += 1; continue
             signs.append([round(q[0] - E0, 2), round(N0 - q[1], 2), round(y, 2), round(nn[0], 3), round(-nn[1], 3), round(float(ww), 2), s[1], list(GROUP).index(s[2])])
-        for s in L: q = a + u * s[0] - nn * .8; biz.append([round(q[0] - E0, 1), round(N0 - q[1], 1), s[1], list(GROUP).index(s[2]), s[4].split(",")[0]])
+        for s in L: q = a + u * s[0] - nn * .8; biz.append([round(q[0] - E0, 1), round(N0 - q[1], 1), s[1], list(GROUP).index(s[2]), s[4].split(",")[0], s[5].replace("_", " ")])
 
-    named = []; addr = []; public = {i for i, _ in put}
+    LIVED = {"apartments", "residential", "house", "detached", "semidetached_house", "terrace", "dormitory", "duplex", "bungalow"}; lived = set(); named = []; addr = []; public = {i for i, _ in put}
     for i, b in enumerate(B):
         r = info.get(b["id"]) or {}; q = b["g"].representative_point(); top = max(p[1] + p[2] for p in b["parts"]); fl = r.get("num_floors") or 0
         if r.get("subtype") not in (None, "residential", "outbuilding"): public.add(i)
         nm = "" if house[i] or PRIVATE.search(b["name"] or "") or b["sty"] in (0, 8) and r.get("subtype") in (None, "residential") else (b["name"] or "")
+        # A home never carries an address. Apartment towers are often named by theirs, so those names go too.
+        live = (r.get("subtype") == "residential" or r.get("class") in LIVED) and b["sty"] != 2; lived.add(i) if live else None
+        if re.search(r"accessories store$", nm, re.I): nm = ""       # a shop's name, given to the whole building
+        if live and re.match(r"\d+\s", nm): nm = ""
         if nm or fl: named.append([round(q.x - E0, 1), round(N0 - q.y, 1), round(top, 1), nm, (r.get("class") or r.get("subtype") or "building").replace("_", " "), fl, round(b["g"].area)])
-    for x, z, _, _, ad in biz:      # building addresses come from the business listings themselves; the county address file is proprietary
+    LT = shapely.STRtree([B[i]["g"] for i in sorted(lived)]) if lived else None
+    for x, z, _, _, ad, _ in biz:      # building addresses come from the business listings themselves; the county address file is proprietary
         m = re.match(r"\s*(\d+[\w-]*\s+.+?)(?:\s*(?:,|#|\bste\b|\bsuite\b|\bunit\b|\bapt\b|\bfl\b).*)?$", ad, re.I)
+        if m and LT is not None and len(LT.query(Point(E0 + x, N0 - z), predicate="intersects")): cnt["address on a residential building, dropped"] += 1; continue
         if m: addr.append((x, z, m.group(1).strip()))
     uniq = {}
     for a in addr: uniq.setdefault(a[2], a)

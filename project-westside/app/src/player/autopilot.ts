@@ -4,10 +4,13 @@ import { idle } from './controller';
 
 export class Autopilot {
   i = 0; done = false; s = 0; protected L: number[] = []; total = 0; stuckT = 0; protected best = 0; off = 0;
-  constructor(public pts: number[][], public cruise = 6) { let a = 0; this.L = pts.map((p, i) => (i ? (a += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0)); this.total = a; }
+  /** `spare` is a second line to the same place, used once if the first is blocked. */
+  constructor(public pts: number[][], public cruise = 6, public spare?: number[][]) { this.measure(); }
+  private measure() { const pts = this.pts; let a = 0; this.L = pts.map((p, i) => (i ? (a += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0)); this.total = a; }
   protected at(s: number): number[] { const L = this.L; let k = this.i; while (k > 0 && L[k] > s) k--; while (k < L.length - 2 && L[k + 1] < s) k++; const f = Math.min(1, Math.max(0, (s - L[k]) / (L[k + 1] - L[k] || 1))); return [this.pts[k][0] + (this.pts[k + 1][0] - this.pts[k][0]) * f, this.pts[k][1] + (this.pts[k + 1][1] - this.pts[k][1]) * f]; }
   step(c: Controller, dt: number): Input {
     const inp = idle(); if (this.done || this.pts.length < 2) { this.done = true; inp.brake = true; return inp; }
+    if (this.spare && this.stuckT > 5) { const P = this.pts = this.spare; this.spare = undefined; this.measure(); let d = 1e9; for (let k = 0; k < P.length - 1; k++) { const q = Math.hypot(P[k][0] - c.x, P[k][1] - c.z); if (q < d) { d = q; this.i = k; } } this.s = this.best = this.L[this.i]; this.stuckT = 0; }
     // Progress = projection onto the path, searched only a little ahead so loops are not skipped.
     let bd = 1e9, bs = this.s, bi = this.i;
     for (let k = this.i; k < this.pts.length - 1 && this.L[k] < this.s + 8; k++) { const [ax, az] = this.pts[k], [bx, bz] = this.pts[k + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-9, f = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / l2)), d = Math.hypot(c.x - ax - dx * f, c.z - az - dz * f), s = this.L[k] + f * Math.sqrt(l2); if (s >= this.s - .01 && d < bd - 1e-6) { bd = d; bs = s; bi = k; } }

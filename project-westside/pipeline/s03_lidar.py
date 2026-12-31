@@ -9,7 +9,7 @@ from area import tiles, tile_box
 
 BASE = f"https://usgs-lidar-public.s3.amazonaws.com/{EPT[0]}/"
 DEPTH = 12            # ~0.5 m point spacing
-X0, Y0, X1, Y1 = 359424, 3761408, 371200, 3769088      # raster window, UTM
+X0, Y0, X1, Y1 = WINDOW      # raster window, UTM
 W, H = X1 - X0, Y1 - Y0
 
 def worker(keys):
@@ -58,7 +58,7 @@ if __name__ == "__main__":
                     if v == -1: todo.append(k)
                     elif v > 0: keys[k] = v
     ks = sorted(keys); print(len(ks), "nodes", sum(keys.values()) / 1e6, "M points", flush=True)
-    N = 4; res = []
+    N = 2; res = []
     with ProcessPoolExecutor(N) as ex: res = list(ex.map(worker, [ks[i::N] for i in range(N)]))
     top = np.max([r[0] for r in res], 0).reshape(H, W); low = np.min([r[1] for r in res], 0).reshape(H, W)
     mult = np.sum([r[2] for r in res], 0).reshape(H, W); cnt = np.sum([r[3] for r in res], 0).reshape(H, W)

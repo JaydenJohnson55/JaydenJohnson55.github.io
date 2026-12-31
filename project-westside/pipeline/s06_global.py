@@ -6,11 +6,12 @@ from PIL import Image, ImageDraw
 from shapely.geometry import Point, box
 from shapely.ops import substring
 from config import *
-from area import MAR_VISTA, load, name, study, tile_box, tiles
+from area import communities, load, name, study, tile_box, tiles
 from s04_prepare import CARS, W, H, X0, Y1, terrain_y
 
 R1 = lambda v: round(float(v), 1)
 def loc(x, y): return x - E0, N0 - y
+PIER = box(E0 - 320, N0 - 990, E0 - 90, N0 - 700)
 def dump(fn, o):
     b = gzip.compress(json.dumps(o, separators=(",", ":")).encode(), 9, mtime=0); (OUT / fn).write_bytes(b); print(fn, len(b) // 1024, "KB")
 
@@ -66,6 +67,8 @@ def nav(F, lat, T):
                 continue
             over = lambda r: any(p - 1e-6 <= mid <= q + 1e-6 for p, q in r)
             fl = bike | walk << 1 | one << 2 | (over(s["bridge"]) or c == "steps") << 3 | over(s["tunnel"]) << 4 | bool({"lane", "track"} & {s["bl"], s["br"]} or c == "cycleway") << 5 | priv << 6
+            # The beach paths under the pier are mapped as tunnels, but they are open ground below the deck.
+            if fl & 16 and c in ("cycleway", "footway") and PIER.contains(e.interpolate(.5, normalized=True)): fl &= ~16
             if not over(s["bridge"]) and not over(s["tunnel"]) and any(e.intersection(solid[i]).length > .3 for i in ST.query(e, predicate="intersects")): fl |= 128; thru += 1
             ids = []
             for q, p in ((ca, e.coords[0]), (cb, e.coords[-1])):
@@ -176,15 +179,15 @@ def backdrop():
 
 if __name__ == "__main__":
     F = pickle.load(open(WORK / "features.pkl", "rb")); lat = np.load(WORK / "lattice.npy"); st = study(); T = tiles()
-    nav(F, lat, T); places(st, F); mp = overview(F, st, T); bd = backdrop(); stats = json.load(open(WORK / "tilestats.json")); sm = st["sm_land"]; mv = MAR_VISTA; cov = []
+    nav(F, lat, T); places(st, F); mp = overview(F, st, T); bd = backdrop(); stats = json.load(open(WORK / "tilestats.json")); sm = st["sm_land"]; com = communities(); LABEL = dict(mar_vista="Mar Vista", west_la="West Los Angeles", va="West LA VA campus", westwood="Westwood"); cov = []
     wid = Counter()
     for t, size, tri, s, area, relief in stats:
-        b = tile_box(*t); d = "Santa Monica" if sm.intersection(b).area > .5 * b.area or (sm.intersects(b) and not mv.intersects(b)) else "Mar Vista" if mv.intersects(b) else "Corridor / margin"
+        b = tile_box(*t); share = {"Santa Monica": sm.intersection(b).area, **{LABEL[k]: g.intersection(b).area for k, g in com.items()}}; d = max(share, key=share.get); d = d if share[d] > 0 else "Corridor / margin"
         n = s.get("bld", 0); cov.append([*t, d, n, s.get("bld_lidar", 0), s.get("tree", 0), s.get("tree_moved", 0), s.get("furn", 0), size])
     for s in F["segs"]:
         if s["cls"] in CARS: wid[s["wsrc"]] += s["g"].length / 1000
     ring = lambda g: [[[R1(x - E0), R1(N0 - y)] for x, y, *_ in p.simplify(3).exterior.coords] for p in ([g] if g.geom_type == "Polygon" else g.geoms)]
     man = dict(version=1, title="Project Westside", crs="EPSG:26911 (NAD83 / UTM 11N)", origin=[E0, N0], tile=TILE, grid=GRID, curb=CURB, msl=.8, tiles=[[*t, r[1]] for t, r in zip(T, stats)], map=mp, backdrop=bd,
-               bounds=dict(santa_monica=ring(sm), mar_vista=ring(mv)), sources=dict(overture=RELEASE, osm=json.loads((RAW / "osm_tags.json").read_text())["source"], lidar=EPT[0], dem="CA_LosAngeles_B23 1 m"))
+               bounds=dict(santa_monica=ring(sm), **{k: ring(g) for k, g in com.items()}), sources=dict(overture=RELEASE, osm=json.loads((RAW / "osm_tags.json").read_text())["source"], lidar=EPT[0], dem="CA_LosAngeles_B23 1 m"))
     (OUT / "manifest.json").write_text(json.dumps(man, separators=(",", ":")))
     dump("coverage.json.gz", dict(cols=["tx", "tz", "district", "buildings", "lidar_heights", "trees", "trees_nudged", "furniture", "bytes"], rows=cov, road_width_km={k: round(v, 1) for k, v in wid.items()}))

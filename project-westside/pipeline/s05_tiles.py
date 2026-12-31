@@ -1,5 +1,5 @@
 """World features -> one gzip binary per 256 m tile. Format documented in docs/ARCHITECTURE.md."""
-import gzip, json, pickle, struct, sys, time
+import os, gzip, json, pickle, struct, sys, time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import mapbox_earcut as earcut
@@ -488,7 +488,7 @@ if __name__ == "__main__":
     t0 = time.time(); init(); pier_grid(); ts = tiles()
     if len(sys.argv) > 1: ts = [tuple(map(int, a.split("_"))) for a in sys.argv[1:]]
     man = []
-    with ProcessPoolExecutor(4, initializer=lambda: (init(), pier_grid())) as ex:
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 4)), initializer=lambda: (init(), pier_grid())) as ex:
         for r in ex.map(build, ts, chunksize=4): man.append(r)
     st = Counter()
     for m in man: st.update(m[3])

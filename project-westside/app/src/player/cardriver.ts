@@ -1,5 +1,5 @@
 /** Lane-keeping route geometry and a driver for the car. Ordinary inputs only, so "Drive it for me" and the QA robot share it. */
-import type { Edge, Leg, Nav } from '../world/nav';
+import { EF, Edge, Leg, Nav } from '../world/nav';
 import type { CollisionWorld } from '../world/collide';
 import { CAR, idle, type Controller, type Input } from './controller';
 import { Autopilot, wrap } from './autopilot';
@@ -18,16 +18,21 @@ export const buried = (w: CollisionWorld, x: number, z: number, y: number) => { 
 export interface LanePath { pts: number[][]; cusps: number[]; len: number }
 
 /** Lane centreline for a chain of legs, with corners rounded to something a car can steer. */
-export function lanePath(nav: Nav, legs: Leg[], skip = 0, cut = 0): LanePath {
+const ROAD = /^(primary|secondary|tertiary|residential|unclassified|living_street|trunk)/;
+/** How far right of the centreline a careful rider or walker keeps. Widths are curb to curb. */
+export const sideOffset = (mode: 'bike' | 'walk') => (e: Edge) => !ROAD.test(e.cls) ? (mode === 'bike' && e.cls === 'cycleway' ? Math.min(.8, e.w / 4) : 0) : mode === 'walk' ? Math.max(0, e.w / 2 - .7) : Math.max(.8, Math.min(6, e.w / 2 - (e.fl & EF.BIKELANE ? 1.5 : 2)));
+/** The line a bike or a walker follows for a planned route. */
+export const ridePath = (nav: Nav, legs: Leg[], mode: 'bike' | 'walk') => lanePath(nav, legs, 0, 0, sideOffset(mode));
+export function lanePath(nav: Nav, legs: Leg[], skip = 0, cut = 0, side: (e: Edge) => number = laneOffset): LanePath {
   const out: number[][] = [], cusps: number[] = []; let from = 0;
   for (let i = 1; i <= legs.length; i++) { if (i < legs.length && !(legs[i].e === legs[i - 1].e && legs[i].fwd !== legs[i - 1].fwd)) continue;
-    const p = section(nav, legs.slice(from, i), from ? 0 : skip, i === legs.length ? cut : 0); if (out.length && p.length) cusps.push(out.length); out.push(...p); from = i; }
+    const p = section(nav, legs.slice(from, i), from ? 0 : skip, i === legs.length ? cut : 0, side); if (out.length && p.length) cusps.push(out.length); out.push(...p); from = i; }
   let len = 0; for (let i = 1; i < out.length; i++) len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]); return { pts: out, cusps, len };
 }
-function section(nav: Nav, legs: Leg[], skip: number, cut: number): number[][] {
+function section(nav: Nav, legs: Leg[], skip: number, cut: number, side: (e: Edge) => number): number[][] {
   // centreline as segments of at most 4 m, each with its lane offset and speed
   let P: number[][] = [], S: number[][] = []; // S[k] = [offset, speed, length] of P[k] to P[k + 1]
-  for (const l of legs) { const e = nav.edges[l.e], q = nav.polyline([l]), o = laneOffset(e), v = cruise(e); for (const [i, b] of q.entries()) { const a = P[P.length - 1]; if (!a) { P.push(b); continue; } const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < .05) continue; if (!i) { /* joints meet at shared nodes; tiny gaps are bridged */ } const n = Math.ceil(d / 4); for (let k = 1; k <= n; k++) { P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); S.push([o, v, d / n]); } } }
+  for (const l of legs) { const e = nav.edges[l.e], q = nav.polyline([l]), o = side(e), v = cruise(e); for (const [i, b] of q.entries()) { const a = P[P.length - 1]; if (!a) { P.push(b); continue; } const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < .05) continue; if (!i) { /* joints meet at shared nodes; tiny gaps are bridged */ } const n = Math.ceil(d / 4); for (let k = 1; k <= n; k++) { P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); S.push([o, v, d / n]); } } }
   if (!S.length) return P.map(p => [p[0], p[1], 5]);
   const off = S.map((_, k) => { let a = 0, w = 0; for (const dir of [-1, 1]) for (let j = dir < 0 ? k : k + 1, r = 0; j >= 0 && j < S.length && r < 9; j += dir) { a += S[j][0] * S[j][2]; w += S[j][2]; r += S[j][2]; } return a / w; });
   const D = S.map((_, k) => { const x = P[k + 1][0] - P[k][0], z = P[k + 1][1] - P[k][1], l = Math.hypot(x, z); return [x / l, z / l]; });

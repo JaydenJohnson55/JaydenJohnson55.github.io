@@ -94,6 +94,15 @@ export function lifeguard(x: number, z: number, y: number): Model {
   for (const s of [-1, 1]) { k.bar([s * 1.95, F + 1.1, -1.9], [s * 1.95, F + 1.1, 1.95], .035, L, 4).bar([s * 1.95, F + .1, 1.95], [s * 1.95, F + 1.1, 1.95], .035, L, 4).bar([s * 1.95, F + .1, 0], [s * 1.95, F + 1.1, 0], .035, L, 4); } k.bar([-1.95, F + 1.1, 1.95], [1.95, F + 1.1, 1.95], .035, L, 4);
   k.bar([1.4, F + .05, 2], [1.4, -.1, 5.4], .07, B).bar([.4, F + .05, 2], [.4, -.1, 5.4], .07, B); k.add(new THREE.BoxGeometry(1.1, .06, 3.8), 0xb9c7cb, .9, (F - .05) / 2 + .02, 3.7, Math.atan2(F + .15, 3.4)).box(.9, 1.5, .06, -1, F + .9, 1.02, 0xd9483b).cyl(.03, .03, 2.2, 1.5, F + 2.3, -1.6, L, 4).box(.7, .45, .03, 1.86, F + 4, -1.6, 0xe7c93e); return { kit: k };
 }
+/** Neighborhood cinema front on Montana Avenue: canopy, lit letter boards and an upright. Shape and colours are this project's own approximation. */
+export function aero(y: number): Model {
+  const k = new Kit(-34.17, y, -1709.04, Math.atan2(-.692, -.722)), W = 8.6, D = 2.3, cream = 0xeee6d2, blue = 0x2c4a63;
+  k.box(W + 1, 1.2, .3, 0, 4.7, .15, cream).box(W, .22, D, 0, 3.15, D / 2, blue).box(W, .18, D, 0, 4.6, D / 2, blue).box(W - .3, 1.3, D - .3, 0, 3.35, D / 2, cream);
+  k.panel(W - .5, 1.15, 0, 3.98, D + .01, plate([['AERO THEATRE', .62]], '#22303a', '#f4efe2'));
+  for (const s of [-1, 1]) k.panel(D - .4, 1.15, s * (W / 2 + .01), 3.98, D / 2, plate([['AERO', .55]], '#22303a', '#f4efe2'), s * Math.PI / 2);
+  k.box(.5, 4.2, 1.1, 0, 5.2, .9, blue); for (const s of [-1, 1]) k.panel(.95, 3.9, s * .26, 7.3, .9, (c, w, h) => { c.fillStyle = '#f4efe2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${h * .2}px Arial, sans-serif`; [...'AERO'].forEach((l, i) => c.fillText(l, w / 2, h * (.14 + i * .24))); }, s * Math.PI / 2);
+  k.box(1.7, 2.3, .5, 0, 0, .3, blue).box(1.5, .9, .1, 0, 1.15, .58, 0x9fb4bb); for (let i = 0; i < 9; i++) k.light(.12, .04, .12, (i - 4) * .9, 3.1, D * .55, 0xffe2b0); return { kit: k };
+}
 export function collegeSign(y: number): Model {
   const k = new Kit(2354.2, y, 115.2, face(.55, .83)); k.box(7.6, 1.5, .5, 0, 0, 0, 0xc9bfa9).box(8, .16, .7, 0, 1.5, 0, 0x8f8672).box(8.4, .25, 1, 0, -.1, 0, 0x8f8672).panel(6.8, 1.05, 0, .82, .27, plate([['SANTA MONICA COLLEGE', .6], ['1900 PICO BOULEVARD', .26]], '#1f3e6e', '#eee8d8')); k.block(7.6, .8, 0, 0, 1.6); return { kit: k };
 }

@@ -42,10 +42,10 @@ describe('city life', () => {
     expect(worstRoad).toBeLessThanOrEqual(1.5); expect(minGap).toBeGreaterThan(0); expect(worstStill).toBeLessThan(90); expect(maxC).toBeGreaterThan(100); expect(maxP).toBeGreaterThan(150); expect(moving / n).toBeGreaterThan(.3); expect(worstY).toBeLessThan(.7); expect(overlap / n).toBeLessThan(.005);
   }, 60000);
   it('cars stop for a player standing in the lane', () => {
-    const t = new Traffic(nav, world, 5); t.setDensity(1); run(t, 20); let hits = 0, stops = 0;
+    const t = new Traffic(nav, world, 5); t.setDensity(1); run(t, 20); let hits = 0, stops = 0, tries = 0;
     // stand 18 m ahead of a moving car on a long straight lane, five times over
-    for (let r = 0; r < 5; r++) { const c = t.cars.find(q => q.body !== Body.Bike && q.v > 6 && q.v < 12 && q.seg.link && q.seg.len - q.s > 60 && Math.hypot(q.x - X, q.z - Z) < 260 && q.seg.cars[0] === q); if (!c) { run(t, 3); r -= .5; continue; } const d = c.v * c.v / 5 + 14, k = Math.round((c.s + d) / c.seg.ds), x = c.seg.x[k], z = c.seg.z[k], y = c.seg.height(k, world); for (let i = 0; i < 8 / H; i++) { t.update(H, x, y, z, 0); if (!c.dead && Math.hypot(c.x - x, c.z - z) < BODY[c.body].len / 2) hits++; } if (c.v < .3) stops++; run(t, 12); }
-    expect(hits).toBe(0); expect(stops).toBeGreaterThanOrEqual(4);
+    for (let look = 0; look < 80 && tries < 5; look++) { const c = t.cars.find(q => q.body !== Body.Bike && q.v > 6 && q.v < 12 && q.seg.link && q.seg.len - q.s > 60 && Math.hypot(q.x - X, q.z - Z) < 260 && q.seg.cars[0] === q); if (!c) { run(t, 3); continue; } tries++; const d = c.v * c.v / 5 + 14, k = Math.round((c.s + d) / c.seg.ds), x = c.seg.x[k], z = c.seg.z[k], y = c.seg.height(k, world); for (let i = 0; i < 8 / H; i++) { t.update(H, x, y, z, 0); if (!c.dead && Math.hypot(c.x - x, c.z - z) < BODY[c.body].len / 2) hits++; } if (c.v < .3) stops++; run(t, 12); }
+    expect(hits).toBe(0); expect(tries).toBe(5); expect(stops).toBe(5);
   }, 30000);
   it('average update stays under 2 ms at half density', () => {
     const t = new Traffic(nav, world, 3); t.setDensity(.5); run(t, 10); const t0 = performance.now(); run(t, 30); const ms = (performance.now() - t0) / (30 / H); console.log(`half density: ${ms.toFixed(3)} ms per step`); expect(ms).toBeLessThan(2);

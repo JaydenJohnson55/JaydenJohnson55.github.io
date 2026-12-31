@@ -8,9 +8,9 @@ import { applyOverrides } from './overrides';
 import type { Geo } from './geo';
 import { buildingMaterial } from '../buildings/material';
 import { groundMaterial } from './materials';
-import { FURNITURE, LEAF, TREES, propMat, treeMat } from './props';
+import { FURNITURE, LEAF, TREES, propMat, sigMat, treeMat } from './props';
 
-interface Live { id: string; tx: number; tz: number; group: THREE.Group; near: THREE.Object3D[]; trees: THREE.InstancedMesh[]; bytes: number; raw: TileRaw }
+interface Live { id: string; tx: number; tz: number; group: THREE.Group; near: THREE.Object3D[]; trees: THREE.InstancedMesh[]; bytes: number; raw: TileRaw; signals?: THREE.InstancedMesh }
 
 export class Streamer {
   group = new THREE.Group(); live = new Map<string, Live>(); index = new Map<string, number>(); radius = 800; detailRadius = 320; treeRadius = 170;
@@ -36,6 +36,10 @@ export class Streamer {
       const close = d < this.treeRadius; t.trees.forEach((m, i) => { if (i % 2) m.userData.close = close; else m.visible = close; });
     }
   }
+  /** Junction timing for a signal pole: [green a, green b, offset, group], or null where no simulated junction is near. */
+  timing?: (x: number, z: number, dx: number, dz: number) => number[] | null;
+  setTiming(f: NonNullable<Streamer['timing']>) { this.timing = f; for (const l of this.live.values()) if (l.signals) this.time(l.signals); }
+  private time(m: THREE.InstancedMesh) { if (!this.timing) return; const a = m.geometry.attributes.sig as THREE.InstancedBufferAttribute; (m.userData.poles as number[][]).forEach(([x, z, r], i) => { const t = this.timing!(x, z, -Math.sin(r), Math.cos(r)); a.setXYZW(i, t?.[0] ?? 0, t?.[1] ?? 0, t?.[2] ?? 0, t?.[3] ?? 0); }); a.needsUpdate = true; }
   private mesh(g: Geo, mat: THREE.Material, y0: number, y1: number) {
     const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); b.setAttribute('normal', new THREE.BufferAttribute(g.nor, 4, true)); b.setAttribute('a', new THREE.BufferAttribute(g.a, 4)); if (g.b) b.setAttribute('b', new THREE.BufferAttribute(g.b, 4));
     b.setIndex(new THREE.BufferAttribute(g.pos.length / 3 < 65536 ? Uint16Array.from(g.idx) : g.idx, 1)); b.computeBoundingSphere(); const m = new THREE.Mesh(b, mat); m.matrixAutoUpdate = false; return m;
@@ -56,8 +60,8 @@ export class Streamer {
       lo.instanceMatrix = hi.instanceMatrix; lo.instanceColor = hi.instanceColor; /* The simple tree always casts the shadow. Up close the detailed one is drawn in its place. */ lo.castShadow = true; lo.onBeforeRender = () => { if (lo.userData.close) lo.count = 0; }; lo.onAfterRender = () => { lo.count = ids.length; }; for (const m of [hi, lo]) { m.renderOrder = 1; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); } hi.visible = false; L.trees.push(hi, lo);
     });
     const by: number[][] = FURNITURE.map(() => []); for (let i = 0; i < raw.furn.length; i += 4) by[raw.furn[i + 2]]?.push(i);
-    by.forEach((ids, k) => { if (!ids.length) return; const m = new THREE.InstancedMesh(FURNITURE[k], propMat, ids.length); ids.forEach((i, n) => { const x = raw.furn[i] / Q, z = raw.furn[i + 1] / Q; q.setFromAxisAngle(up, -raw.furn[i + 3] / 255 * Math.PI * 2); mx.compose(v.set(x, heightAt(raw.height, x, z) + .1, z), q, s.set(1, 1, 1)); m.setMatrixAt(n, mx); }); m.castShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); L.near.push(m); });
+    by.forEach((ids, k) => { if (!ids.length) return; const light = k === 1, geo = light ? FURNITURE[k].clone() : FURNITURE[k], m = new THREE.InstancedMesh(geo, light ? sigMat : propMat, ids.length); if (light) { geo.setAttribute('sig', new THREE.InstancedBufferAttribute(new Float32Array(ids.length * 4), 4)); m.userData.poles = ids.map(i => [raw.tx * TILE + raw.furn[i] / Q, raw.tz * TILE + raw.furn[i + 1] / Q, raw.furn[i + 3] / 255 * Math.PI * 2]); L.signals = m; this.time(m); } ids.forEach((i, n) => { const x = raw.furn[i] / Q, z = raw.furn[i + 1] / Q; q.setFromAxisAngle(up, -raw.furn[i + 3] / 255 * Math.PI * 2); mx.compose(v.set(x, heightAt(raw.height, x, z) + .1, z), q, s.set(1, 1, 1)); m.setMatrixAt(n, mx); }); m.castShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); L.near.push(m); });
     this.group.add(group); group.updateMatrixWorld(true); this.live.set(id, L); this.world.add(raw); this.onTile?.(raw); this.onAny?.();
   }
-  private unmount(t: Live) { this.group.remove(t.group); t.group.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); else if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.world.remove(t.id); this.live.delete(t.id); }
+  private unmount(t: Live) { this.group.remove(t.group); t.group.traverse(o => { if (o instanceof THREE.InstancedMesh) { if (o.userData.poles) o.geometry.dispose(); o.dispose(); } else if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.world.remove(t.id); this.live.delete(t.id); }
 }

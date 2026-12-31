@@ -64,4 +64,14 @@ export const HERO_AT: [number, number][] = [
   [815.65, 564.63], // samohiB
   [6056.28, 1278.36], // mvlib
   [4664.79, 2174.66], // venicehigh
+  [4934.57, -6178.97], // uclaRoyce
+  [4940.64, -6049.22], // uclaPowell
+  [5036.15, -6215.4], // uclaHaines
+  [5028.79, -6029.25], // uclaKaplan
+  [4803.49, -5904.36], // uclaKerckhoff
+  [4897.59, -5888.82], // uclaMoore
+  [5145.21, -6330.85], // uclaBunche
+  [4741.8, -5918.79], // uclaAckerman
+  [4511.26, -5913.28], // uclaPauley
+  [4596.97, -4915.66], // uclaJanssDome
 ];
