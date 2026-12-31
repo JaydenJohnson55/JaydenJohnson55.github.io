@@ -47,3 +47,6 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #f1b53d;outline-of
 #mini button{white-space:nowrap}@media (max-width:760px){#blade{min-width:min(300px,calc(100vw - 36px))}#blade b{font-size:20px}#aerial{top:158px}#stick{bottom:222px}#brake{bottom:262px}}
 #turn{display:block;font-size:17px}#turn:empty{display:none}#turn:not(:empty)+strong{font-size:15px;font-weight:600}
 #search{z-index:4}
+#train{left:50%;bottom:92px;transform:translateX(-50%);font-size:16px;max-width:min(520px,calc(100vw - 36px))}#train.go{background:var(--blade);color:#fff}@media (max-width:760px){#train{bottom:auto;top:176px}}
+#hits{max-height:min(66vh,560px);overflow-y:auto}#hits li{display:flex;align-items:stretch}#hits .hit{flex:1;min-width:0}#hits .way{flex:none;font-size:14px;align-self:center;color:var(--blade);background:none;padding:.6em .8em;text-decoration:underline;text-underline-offset:3px}#hits .kind{padding:10px 14px 3px;font-weight:800;font-size:14px}@media (min-width:761px){#search:focus-within,#search:has(#hits:not([hidden])){width:min(400px,calc(100vw - 36px))}}
+#hits .way{width:auto}#map footer{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#pick{display:flex;gap:4px;flex:none}#map footer p{flex:1;min-width:220px}

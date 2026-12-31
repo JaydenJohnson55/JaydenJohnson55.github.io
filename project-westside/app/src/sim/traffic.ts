@@ -27,7 +27,7 @@ interface XInfo { signal: ReturnType<Roads['clusterOf']['get']> | null; x: numbe
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Traffic {
   cars: Car[] = []; people: Walker[] = []; roads: Roads; density = 0; time = 0; steps = 0; version = 0; dropped = 0; acc = 0;
-  private rng; private nid = 1; private fx = 1e9; private fz = 1e9; private fy = 0; private fvx = 0; private fvz = 0; private cx = 1e9; private cz = 1e9; private filling = 0; private laneC: { s: Seg; w: number }[] = []; private laneW = 0; private walkC: { e: number; w: number }[] = []; private walkW = 0; private cycC: { e: number; w: number }[] = []; private cycW = 0; private paths = new Map<number, Path>(); private xinfo = new Map<number, XInfo>(); private kind: Uint8Array; private wgt: Float32Array; private crossers: Walker[] = []; private night = 0;
+  private rng; private nid = 1; private fx = 1e9; private fz = 1e9; private fy = 0; private fvx = 0; private fvz = 0; private cx = 1e9; private cz = 1e9; private filling = 0; private laneC: { s: Seg; w: number }[] = []; private laneW = 0; private walkC: { e: number; w: number }[] = []; private walkW = 0; private cycC: { e: number; w: number }[] = []; private cycW = 0; private paths = new Map<number, Path>(); private xinfo = new Map<number, XInfo>(); private kind: Uint8Array; private wgt: Float32Array; private crossers: { x: number; y: number; z: number }[] = []; /** Trains on and near level crossings. */ hazards: { x: number; y: number; z: number }[] = []; private night = 0;
 
   constructor(public nav: Nav, public world: CollisionWorld, public seed: number) {
     this.rng = mulberry32(seed); this.roads = new Roads(nav, seed);
@@ -59,7 +59,7 @@ export class Traffic {
     if (Math.hypot(this.fx - this.cx, this.fz - this.cz) > 40) this.candidates();
     const hr = this.steps % 45 === 0; if (hr) { const [c, b, p] = this.targets(); this.trim(this.cars, k => k.body !== Body.Bike, c, SPAWN0); this.trim(this.cars, k => k.body === Body.Bike, b, SPAWN0); this.trim(this.people, k => !k.bike, p, SPAWN0); }
     this.populate();
-    this.crossers.length = 0; for (const p of this.people) if (this.kind[p.e] === 3) this.crossers.push(p);
+    this.crossers.length = 0; for (const h of this.hazards) this.crossers.push(h); for (const p of this.people) if (this.kind[p.e] === 3) this.crossers.push(p);
     for (const c of this.cars) this.think(c); for (const c of this.cars) this.drive(c);
     for (const p of this.people) this.walk(p);
     this.sweep();

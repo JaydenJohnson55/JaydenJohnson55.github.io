@@ -171,7 +171,7 @@ def overview(F, st, T):
 def backdrop():
     """Coarse real terrain around the play area so the Santa Monica Mountains sit on the horizon."""
     import rasterio, rasterio.merge
-    bx = (358000, 3758000, 379000, 3779900); step = 100
+    bx = FAR; step = 100
     a, _ = rasterio.merge.merge([rasterio.open(RAW / "dem" / f"{t}.tif") for t in DEM_TILES], bounds=bx, res=step, nodata=-9999, resampling=rasterio.enums.Resampling.average); a = a[0]
     a = np.where(a < -50, -3, a); st = study()["ocean"]; ys, xs = np.mgrid[0:a.shape[0], 0:a.shape[1]]
     oc = shapely.contains_xy(st, bx[0] + xs * step + 50, bx[3] - ys * step - 50); a = np.where(oc, -4, a)
@@ -179,7 +179,7 @@ def backdrop():
 
 if __name__ == "__main__":
     F = pickle.load(open(WORK / "features.pkl", "rb")); lat = np.load(WORK / "lattice.npy"); st = study(); T = tiles()
-    nav(F, lat, T); places(st, F); mp = overview(F, st, T); bd = backdrop(); stats = json.load(open(WORK / "tilestats.json")); sm = st["sm_land"]; com = communities(); LABEL = dict(mar_vista="Mar Vista", west_la="West Los Angeles", va="West LA VA campus", westwood="Westwood"); cov = []
+    nav(F, lat, T); places(st, F); mp = overview(F, st, T); bd = backdrop(); stats = json.load(open(WORK / "tilestats.json")); sm = st["sm_land"]; com = communities(); LABEL = {k: v[1] for k, v in PARTS.items()}; cov = []
     wid = Counter()
     for t, size, tri, s, area, relief in stats:
         b = tile_box(*t); share = {"Santa Monica": sm.intersection(b).area, **{LABEL[k]: g.intersection(b).area for k, g in com.items()}}; d = max(share, key=share.get); d = d if share[d] > 0 else "Corridor / margin"
@@ -187,7 +187,7 @@ if __name__ == "__main__":
     for s in F["segs"]:
         if s["cls"] in CARS: wid[s["wsrc"]] += s["g"].length / 1000
     ring = lambda g: [[[R1(x - E0), R1(N0 - y)] for x, y, *_ in p.simplify(3).exterior.coords] for p in ([g] if g.geom_type == "Polygon" else g.geoms)]
-    man = dict(version=1, title="Project Westside", crs="EPSG:26911 (NAD83 / UTM 11N)", origin=[E0, N0], tile=TILE, grid=GRID, curb=CURB, msl=.8, tiles=[[*t, r[1]] for t, r in zip(T, stats)], map=mp, backdrop=bd,
-               bounds=dict(santa_monica=ring(sm), **{k: ring(g) for k, g in com.items()}), sources=dict(overture=RELEASE, osm=json.loads((RAW / "osm_tags.json").read_text())["source"], lidar=EPT[0], dem="CA_LosAngeles_B23 1 m"))
+    man = dict(version=1, title=RINFO["title"], names={**({"santa_monica": "Santa Monica"} if HAS_SM else {}), **LABEL}, crs="EPSG:26911 (NAD83 / UTM 11N)", origin=[E0, N0], tile=TILE, grid=GRID, curb=CURB, msl=.8, tiles=[[*t, r[1]] for t, r in zip(T, stats)], map=mp, backdrop=bd,
+               bounds=dict(**(dict(santa_monica=ring(sm)) if HAS_SM else {}), **{k: ring(g) for k, g in com.items()}), sources=dict(overture=RELEASE, osm=json.loads((RAW / "osm_tags.json").read_text())["source"], lidar=EPT[0], dem="CA_LosAngeles_B23 1 m"))
     (OUT / "manifest.json").write_text(json.dumps(man, separators=(",", ":")))
     dump("coverage.json.gz", dict(cols=["tx", "tz", "district", "buildings", "lidar_heights", "trees", "trees_nudged", "furniture", "bytes"], rows=cov, road_width_km={k: round(v, 1) for k, v in wid.items()}))

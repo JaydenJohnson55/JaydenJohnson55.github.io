@@ -1,9 +1,9 @@
 """LA County's Countywide Statistical Areas: official outlines for Westwood and the neighborhoods that join it to Santa Monica."""
 import json, time
 import requests
-from config import RAW
+from config import RAW, WINDOW
 URL = "https://public.gis.lacounty.gov/public/rest/services/LACounty_Dynamic/Political_Boundaries/MapServer/23/query"
-BOX = "358000,3761000,372000,3775000"
+BOX = ",".join(map(str, WINDOW))
 if __name__ == "__main__":
     out = RAW / "communities.json"
     if not out.exists():

@@ -399,7 +399,7 @@ def pier_grid():
     import rasterio.features
     from rasterio.transform import from_origin
     from scipy import ndimage as ndi
-    OCEAN = study()["ocean"].intersection(box(355000, 3755000, 373000, 3772000))
+    OCEAN = study()["ocean"].intersection(box(355000, 3755000, 390000, 3775000))
     if not PIERS: PG = np.zeros((1, 1)); PX0 = PY1 = 0; return
     f = WORK / "pier.npz"
     if f.exists(): z = np.load(f); PG, PX0, PY1 = z["g"], float(z["x"]), float(z["y"]); return

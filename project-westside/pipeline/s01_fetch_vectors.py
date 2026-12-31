@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs, pyarrow.parquet as pq
 from config import *
 
+# The address theme is left out: for Los Angeles it is marked proprietary.
 TYPES = {"transportation": ["segment", "connector"], "buildings": ["building", "building_part"],
          "places": ["place"], "base": ["infrastructure", "land", "land_use", "water"],
          "divisions": ["division_area", "division"]}

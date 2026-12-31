@@ -21,7 +21,7 @@ def get(job):
     return None if f.exists() else n
 def jobs():
     b = M["backdrop"]; B = sorted({(t[0] // 4, t[1] // 4) for t in M["tiles"]})
-    return [(f"b_{x}_{z}", x * BLOCK, z * BLOCK, BLOCK, BLOCK, 2048, 2048) for x, z in B] + [("wide", b["x"], b["z"], b["step"] * (b["w"] - 1), b["step"] * (b["h"] - 1), 2612, 2725)]
+    return [(f"b_{x}_{z}", x * BLOCK, z * BLOCK, BLOCK, BLOCK, 2048, 2048) for x, z in B] + [("wide", b["x"], b["z"], b["step"] * (b["w"] - 1), b["step"] * (b["h"] - 1), round(b["step"] * (b["w"] - 1) / 8), round(b["step"] * (b["h"] - 1) / 8))]
 def grade(a):
     """Remove the milky haze of a photo taken from a plane, and soften baked-in shadows so they do not fight the live sun."""
     none = a.max(-1) < 8   # no photo was taken this far out to sea

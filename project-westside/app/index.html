@@ -11,9 +11,9 @@
 <div id="tags" aria-hidden="true"></div>
 <div id="hud" hidden>
   <div id="blade" aria-live="polite"><b></b><span></span></div>
-  <form id="search" role="search"><input id="q" type="search" placeholder="Find a street or place" aria-label="Find a street or place" autocomplete="off"><ul id="hits" hidden></ul></form>
+  <form id="search" role="search"><input id="q" type="search" placeholder="Address, street or place" aria-label="Address, street or place" autocomplete="off"><ul id="hits" hidden></ul></form>
   <div id="guide" hidden><div><b id="turn"></b><strong></strong><span></span></div><button id="auto">Ride it for me</button><button id="endroute">End route</button></div>
-  <div id="dash"><div id="speed"><output>0</output><span>mph</span></div><div id="keys"><span id="modes" role="group" aria-label="How you travel. E switches."><button data-mode="walk" aria-pressed="false">Walk</button><button data-mode="bike" aria-pressed="true">Bike</button><button data-mode="car" aria-pressed="false">Car</button></span><button data-act="view">First person</button><button data-act="above" title="See the city from above (B)">View from above</button><button data-act="reset">Reset</button><button data-act="around" aria-expanded="false" title="What is around me (F)">Around you</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
+  <button id="train" data-act="train" title="Board or leave a train (G)" hidden></button><div id="dash"><div id="speed"><output>0</output><span>mph</span></div><div id="keys"><span id="modes" role="group" aria-label="How you travel. E switches."><button data-mode="walk" aria-pressed="false">Walk</button><button data-mode="bike" aria-pressed="true">Bike</button><button data-mode="car" aria-pressed="false">Car</button></span><button data-act="view">First person</button><button data-act="above" title="See the city from above (B)">View from above</button><button data-act="reset">Reset</button><button data-act="around" aria-expanded="false" title="What is around me (F)">Around you</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
   <p id="hint" role="status" hidden></p>
   <section id="around" hidden aria-label="Around you"><h2>Around you</h2><button class="x" data-act="around">Close</button><p></p><ul></ul></section>
   <p id="now" aria-label="Time and weather in Santa Monica"></p><button id="day" data-act="day" hidden>See it in daylight</button>
@@ -41,7 +41,7 @@
 <dialog id="map" aria-label="Map">
   <header><h2>Map</h2><div role="group" aria-label="Map layer"><button data-layer="streets" aria-pressed="true">Streets</button><button data-layer="photo" aria-pressed="false">Satellite</button><button data-layer="data" aria-pressed="false">Data</button></div><button data-act="closemap">Close</button></header>
   <canvas id="big"></canvas>
-  <footer><p id="maphelp"><span class="mouse">Click</span><span class="touch">Tap</span> a point to plan a route there. <span class="mouse">With a keyboard: arrows move the map, plus and minus zoom, Enter routes to the center.</span> Driving routes follow one-way streets and turn bans.</p><p id="legend" hidden></p></footer>
+  <footer><div id="pick" role="group" aria-label="What picking a spot does"><button data-pick="go" aria-pressed="true">Go there</button><button data-pick="way" aria-pressed="false">Directions</button></div><p id="maphelp"><span class="mouse">Click</span><span class="touch">Tap</span> any spot to jump straight to it, or switch to Directions for a route. <span class="mouse">Keyboard: arrows move the map, plus and minus zoom, Enter picks the center.</span></p><p id="legend" hidden></p></footer>
 </dialog>
 <main id="start">
   <div>
