@@ -252,21 +252,23 @@ def extend_bridges(segs, low, d):
         s["bridge"] = out
     print("bridge decks extended by", n, "m", flush=True)
 
-def unhide(t, y, jump=2.2, most=90):
-    """Where another deck passes overhead, lidar sees that one instead. No road jumps two metres between samples, so the hidden stretch is drawn straight between its two sides."""
+def unhide(t, y, over, jump=2.2, most=90):
+    """Where another deck passes overhead, lidar sees that one instead. `over` marks the samples under another bridge.
+    No road jumps two metres between samples, so only a stretch that is both under a bridge and jumps is drawn straight between its two sides."""
     y = y.copy(); n = len(y); i = 1
+    if not over.any(): return y
     while i < n:
         if y[i] - y[i - 1] > jump:
             j = next((j for j in range(i + 1, n) if y[j] - y[i - 1] < jump and t[j] - t[i] < most), None)
-            if j is not None: y[i:j] = np.interp(t[i:j], [t[i - 1], t[j]], [y[i - 1], y[j]]); i = j
-            elif t[-1] - t[i] < most and i > 2: y[i:] = y[i - 1]; break
-        elif y[i - 1] - y[i] > jump and t[i] < most and n - i > 3 and np.all(np.abs(np.diff(y[i:min(n, i + 5)])) < jump): y[:i] = y[i]
+            if j is not None and over[max(0, i - 1):j + 1].any(): y[i:j] = np.interp(t[i:j], [t[i - 1], t[j]], [y[i - 1], y[j]]); i = j
+            elif j is None and t[-1] - t[i] < most and i > 2 and over[i:].any() and abs(np.median(y[:i]) - y[i - 1]) < 1.5: y[i:] = y[i - 1]; break
+        elif y[i - 1] - y[i] > jump and t[i] < most and over[:i].any() and n - i > 3 and np.abs(np.median(y[i:]) - y[i]) < 1.5: y[:i] = y[i]
         i += 1
     return y
 
 def decks(segs, low, lat, d1):
     """Bridges, elevated rail and stairs: ribbon with height measured from lidar minima along the way."""
-    out = []
+    out = []; BR = [(i, substring(q["g"], a_, b_, True).buffer(q["w"] / 2 + 1)) for i, q in enumerate(segs) for a_, b_ in q["bridge"] if q["cls"] in CARS | {"rail"} and (b_ - a_) * q["g"].length > 8]; BT = shapely.STRtree([g for _, g in BR])
     for si, s in enumerate(segs):
         rng = s["bridge"] if s["cls"] != "steps" else [(0, 1)]
         for a, b in rng:
@@ -278,7 +280,9 @@ def decks(segs, low, lat, d1):
             z = np.where((z > 900) | (z < -5), np.nan, z); ty = terrain_y(lat, P[:, 0], P[:, 1])
             with np.errstate(all="ignore"): y = np.nanpercentile(z, 85 if thin else 60, axis=1)
             y = np.where(np.isnan(y), np.interp(t, t[~np.isnan(y)], y[~np.isnan(y)]) if (~np.isnan(y)).any() else ty, y)
-            if s["cls"] != "steps": y = unhide(t, y)
+            if s["cls"] != "steps":
+                me = {c for c, _ in s["conn"]}; other = [BR[k][1] for k in BT.query(g, predicate="intersects") if BR[k][0] != si and not me & {c for c, _ in segs[BR[k][0]]["conn"]} and segs[BR[k][0]]["name"] != s["name"] or BR[k][0] != si and segs[BR[k][0]]["cls"] in ("motorway", "trunk", "rail") and s["cls"] not in ("motorway", "trunk", "rail")]
+                y = unhide(t, y, shapely.contains_xy(shapely.unary_union(other), P[:, 0], P[:, 1]) if other else np.zeros(n, bool))
             k = 5 if n > 6 else 3; y = ndi.median_filter(y, k, mode="nearest"); y = ndi.uniform_filter1d(y, k, mode="nearest"); y = np.maximum(y, ty + 0.02)
             out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
     # Weld shared ends: bridge pieces meeting at one point must agree on height; free ends run 7 m onto solid ground.

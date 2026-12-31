@@ -1,5 +1,5 @@
 """Where a street address is, without a list of addresses: one record per block, so the map holds no list of homes.
-Santa Monica: the city's own block ranges, each side of the street. Elsewhere: worked out from public business addresses along the same street, and marked approximate.
+Santa Monica and Los Angeles: each city's own block ranges, each side of the street. Elsewhere: worked out from public business addresses along the same street, and marked approximate.
 Record: [street index, number at a, number at b, ax, az, bx, bz, side (1 left of a to b, -1 right, 0 both), exact 1 or approximate 0]"""
 import json, pickle, re
 from collections import Counter, defaultdict
@@ -24,6 +24,20 @@ def main():
                 for x, y, side in ((t["adlf"], t["adlt"], 1), (t["adrf"], t["adrt"], -1)):
                     if not x or not y or x == y == 0: continue
                     A, B = p[0], p[-1]; shown.setdefault(k, Counter())[(t["fullname"] or "").title()] += .1; add(k, int(x), int(y), round(A[0] - E0), round(N0 - A[1]), round(B[0] - E0), round(N0 - B[1]), side, 1); c["official block sides"] += 1
+    # Los Angeles: the city's own centerlines carry block numbers too.
+    f = RAW / "la_streets.json"; official = []
+    if f.exists():
+        for q in json.loads(f.read_text())["features"]:
+            t = q["attributes"]; nm = f"{(t['STNAME'] or '').strip()} {(t['STSFX'] or '').strip()}".strip(); d = dict(N="north ", S="south ", E="east ", W="west ").get((t["TDIR"] or "").strip(), ""); k0 = norm(nm); k = d + k0 if d + k0 in ways or k0 not in ways else k0
+            for p in (q.get("geometry") or {}).get("paths", []):
+                g = shapely.LineString(p); m = g.interpolate(.5, normalized=True)
+                if not k0 or not a.contains(m) or sm.contains(m): continue
+                for x, y, side in ((t["ADLF"], t["ADLT"], 1), (t["ADRF"], t["ADRT"], -1)):
+                    if not x and not y: continue
+                    A, B = p[0], p[-1]; shown.setdefault(k, Counter())[(d + nm).title()] += .1; add(k, int(x or y), int(y or x), round(A[0] - E0), round(N0 - A[1]), round(B[0] - E0), round(N0 - B[1]), side, 1); c["official Los Angeles block sides"] += 1
+                official.append(g)
+    # Wherever a city lists a block, nothing is worked out for it.
+    OT = shapely.STRtree(official) if official else None; given = lambda g: OT is not None and len(OT.query(g.interpolate(.5, normalized=True).buffer(12), predicate="intersects")) > 0
     # Known addresses elsewhere: shops, offices and public places, put on their street.
     known = defaultdict(list)
     for r in load("place", ["addresses"]):
@@ -48,7 +62,7 @@ def main():
             for i in range(0, len(P), max(1, len(P) // 6)): Q = np.delete(P, i, 0); err.append(abs(num(P[i, 1], Q) - P[i, 0]) / abs(m)) if len(Q) > 2 else None
             lo, hi = P[0, 1] - 500, P[-1, 1] + 500
             for g in ways[k]:
-                if sm.contains(g.interpolate(.5, normalized=True)): continue
+                if sm.contains(g.interpolate(.5, normalized=True)) or given(g): continue
                 A, B = np.array(g.coords[0][:2]), np.array(g.coords[-1][:2]); ta, tb = (A - o) @ u, (B - o) @ u
                 if g.length < 15 or max(ta, tb) < lo or min(ta, tb) > hi: continue
                 add(k, int(num(ta)), int(num(tb)), round(A[0] - E0), round(N0 - A[1]), round(B[0] - E0), round(N0 - B[1]), 0, 0); c["approximate blocks"] += 1
@@ -76,7 +90,7 @@ def main():
         n = 0
         for g in G:
             m_ = g.interpolate(.5, normalized=True)
-            if sm.contains(m_) or not a.contains(m_) or g.length < 15: continue
+            if sm.contains(m_) or not a.contains(m_) or g.length < 15 or given(g): continue
             A, B = np.array(g.coords[0][:2]), np.array(g.coords[-1][:2]); q = grid(np.array([m_.x, m_.y]), ang(g, m_))
             if not q: continue
             u = np.array([np.cos(ang(g, m_)), np.sin(ang(g, m_))]); M = np.array([m_.x, m_.y]); add(k, int(max(1, q[0] + q[1] * ((A - M) @ u))), int(max(1, q[0] + q[1] * ((B - M) @ u))), round(A[0] - E0), round(N0 - A[1]), round(B[0] - E0), round(N0 - B[1]), 0, 0); n += 1

@@ -3,6 +3,11 @@ Neighbouring tiles travel together; a small script in the page answers the app's
 import json, os, re, shutil, sys
 from collections import defaultdict
 from pathlib import Path
+from PIL import Image
+import io
+def small(f):
+    """Previews have a size limit, so their aerial photos are softer than the real site's."""
+    o = io.BytesIO(); Image.open(f).resize((288, 288), Image.LANCZOS).save(o, "WEBP", quality=60, method=4); return o.getvalue()
 A, B = map(Path, sys.argv[1:3]); shutil.rmtree(B, ignore_errors=True); (B / "p").mkdir(parents=True); photos = {}; taken = set()
 for area in ("data", "data-south"):
     if not (A / area).exists(): continue
@@ -15,7 +20,7 @@ for area in ("data", "data-south"):
         with open(B / k, "wb") as w:
             w.write(mark)
             for f in L:
-                b = f.read_bytes(); w.write(b)
+                b = small(f) if f.suffix == ".webp" else f.read_bytes(); w.write(b)
                 if f.suffix == ".bin": tiles[f.stem] = [int(Path(k).stem), o, len(b)]
                 else: photos[f.relative_to(A).as_posix()] = [k, o, len(b)]
                 o += len(b)
