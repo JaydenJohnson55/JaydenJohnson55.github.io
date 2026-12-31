@@ -3,8 +3,10 @@ __pycache__/
 pipeline/raw/
 pipeline/work/
 app/qa/out/
+app/qa/out-south/
 app/dist/
 *.log
+app/public/data-south/
 app/public/data/*
 !app/public/data/LICENSE.txt
 app/public/accuracy.json

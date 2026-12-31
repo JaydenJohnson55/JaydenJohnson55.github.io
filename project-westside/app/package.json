@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "1:1 browser model of Santa Monica and Mar Vista",
   "scripts": {
-    "data": "mkdir -p public && cp -r ../../westside/data public/",
+    "data": "mkdir -p public && cp -r ../../westside/data ../../westside/data-south public/",
     "dev": "vite",
     "typecheck": "tsc -p .",
     "test": "vitest run",

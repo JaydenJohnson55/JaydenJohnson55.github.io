@@ -268,7 +268,7 @@ def unhide(t, y, over, jump=2.2, most=90):
 
 def decks(segs, low, lat, d1):
     """Bridges, elevated rail and stairs: ribbon with height measured from lidar minima along the way."""
-    out = []; BR = [(i, substring(q["g"], a_, b_, True).buffer(q["w"] / 2 + 1)) for i, q in enumerate(segs) for a_, b_ in q["bridge"] if q["cls"] in CARS | {"rail"} and (b_ - a_) * q["g"].length > 8]; BT = shapely.STRtree([g for _, g in BR])
+    out = []; BR = [(i, substring(q["g"], a_, b_, True).buffer(q["w"] / 2 + 1), substring(q["g"], a_, b_, True)) for i, q in enumerate(segs) for a_, b_ in q["bridge"] if q["cls"] in CARS | {"rail"} and (b_ - a_) * q["g"].length > 8]; BT = shapely.STRtree([b[1] for b in BR])
     for si, s in enumerate(segs):
         rng = s["bridge"] if s["cls"] != "steps" else [(0, 1)]
         for a, b in rng:
@@ -281,7 +281,8 @@ def decks(segs, low, lat, d1):
             with np.errstate(all="ignore"): y = np.nanpercentile(z, 85 if thin else 60, axis=1)
             y = np.where(np.isnan(y), np.interp(t, t[~np.isnan(y)], y[~np.isnan(y)]) if (~np.isnan(y)).any() else ty, y)
             if s["cls"] != "steps":
-                me = {c for c, _ in s["conn"]}; other = [BR[k][1] for k in BT.query(g, predicate="intersects") if BR[k][0] != si and not me & {c for c, _ in segs[BR[k][0]]["conn"]} and segs[BR[k][0]]["name"] != s["name"] or BR[k][0] != si and segs[BR[k][0]]["cls"] in ("motorway", "trunk", "rail") and s["cls"] not in ("motorway", "trunk", "rail")]
+                # Only a bridge whose centre line crosses this one is overhead. The road beside a bridge sidewalk is not.
+                other = [BR[k][1] for k in BT.query(g, predicate="intersects") if BR[k][0] != si and BR[k][2].crosses(g)]
                 y = unhide(t, y, shapely.contains_xy(shapely.unary_union(other), P[:, 0], P[:, 1]) if other else np.zeros(n, bool))
             k = 5 if n > 6 else 3; y = ndi.median_filter(y, k, mode="nearest"); y = ndi.uniform_filter1d(y, k, mode="nearest"); y = np.maximum(y, ty + 0.02)
             out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
