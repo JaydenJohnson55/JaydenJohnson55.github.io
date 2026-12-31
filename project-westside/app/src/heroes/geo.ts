@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import earcut from 'earcut';
 import { U } from '../world/materials';
+import { PHOTO, SKYDEF, SKYREF } from '../world/shade';
 import { glow, plate, signs } from '../landmarks/kit';
 import type { HeroData } from './data';
 
@@ -11,10 +12,10 @@ export const heroMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 heroMat.onBeforeCompile = s => {
   Object.assign(s.uniforms, U);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gl; varying float vG; varying vec3 vHw,vHn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=gl; vHw=(modelMatrix*vec4(position,1.)).xyz; vHn=normal;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG; varying vec3 vHw,vHn; uniform float uNight;').replace('#include <color_fragment>', `#include <color_fragment>
-{ vec3 V=normalize(vHw-cameraPosition), Nn=normalize(vHn), Rf=reflect(V,Nn); float fr=(.14+.6*pow(1.-abs(dot(V,Nn)),3.))*vG; vec3 sky=mix(vec3(.42,.47,.50),vec3(.16,.30,.50),clamp(Rf.y*1.6+.1,0.,1.))*(1.-uNight*.93); diffuseColor.rgb=mix(diffuseColor.rgb,sky,fr); }`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG; varying vec3 vHw,vHn; uniform float uNight; vec3 hMir=vec3(0.);\n' + SKYDEF + SKYREF + PHOTO + 'uniform float uAbove;').replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 V=normalize(vHw-cameraPosition), Nn=normalize(vHn), Rf=reflect(V,Nn); float fr=(.14+.6*pow(1.-abs(dot(V,Nn)),3.))*vG; hMir=(mix(uHaze*.2,skyAt(Rf),smoothstep(-.02,.1,Rf.y)))*fr+min(sunGlint(Rf,700.)*2.2,vec3(9.))*vG; diffuseColor.rgb*=1.-fr; if(vHn.y>.75&&vG<.1){ vec4 h=photo(vHw.xz,0.); diffuseColor.rgb=mix(diffuseColor.rgb,h.rgb,h.a*max(.55,uAbove)); } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=hMir;');
 };
-heroMat.customProgramCacheKey = () => 'hero';
+heroMat.customProgramCacheKey = () => 'hero3';
 
 const C = new THREE.Color(), cache = new Map<number, P3>();
 const rgb = (h: number): P3 => { let c = cache.get(h); if (!c) { C.setHex(h); c = [C.r, C.g, C.b]; cache.set(h, c); } return c; };

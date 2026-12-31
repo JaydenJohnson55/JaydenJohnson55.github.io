@@ -26,6 +26,10 @@ strix -n -m standard --max-budget 5 -t ./project-westside/app/src -t http://host
 
 On 2026-12-26 the owner approved publishing without the Strix scan. It should be run once a key is available. The same day the owner approved publishing the redesigned portfolio pages without it.
 
+## Update, 2026-12-31
+
+Added aerial photos, a view from above and forecast weather. Strix was NOT RUN on this version either: there is still no key. The page's policy did not need to be loosened: photos are the site's own files, and forecasts come from the same weather service. Broken or missing forecast data is covered by tests.
+
 ## Protections
 
 - The production pages carry a Content Security Policy: own files only, plus `api.weather.gov`.

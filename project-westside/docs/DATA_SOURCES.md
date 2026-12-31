@@ -10,7 +10,9 @@
 | USGS 3DEP lidar, CA_LosAngeles_1_B23 | 2023 collection | Building heights, roofs, trees, bridge decks | Public domain | Measured |
 | USGS 3DEP 1 m DEM, CA_LosAngeles_B23 | 2023 collection | Ground | Public domain | Measured |
 | City of Santa Monica GIS, gis.santamonica.gov | retrieved 2026-12-26 | Tree positions and species, signal poles, parking meters. Bike network and city limits as checks only. | Public city data. The server states no licence terms. | Surveyed by the city |
-| National Weather Service, KSMO and KLAX | live | Sky, wind, fog, rain, temperature | Public domain | Measured |
+| National Weather Service, KSMO and KLAX | live | Sky, wind, fog, rain, temperature now and over the last day | Public domain | Measured |
+| National Weather Service forecast, grid LOX 146,45 | live | The same for coming hours | Public domain | Forecast |
+| USDA NAIP aerial photos, served by the USGS National Map | flown 11 May 2022 | Ground and roof color, satellite map, view from above | Public domain | Photographed, 0.6 m per pixel |
 | FAA runway data through airnav.com | effective 2025-11-27 | Independent accuracy check only | US government facts | Surveyed |
 | Overpass typeface | npm @fontsource/overpass 6 | Interface and signs | SIL OFL 1.1 | |
 | Three.js, earcut | see package-lock.json | Runtime | MIT, ISC | |
@@ -19,7 +21,7 @@
 
 - OpenStreetMap credit is always visible in the app and links to the copyright page.
 - Files under `westside/data` are a derivative database of OpenStreetMap and are offered under ODbL 1.0. The code that produces them is in `pipeline/`.
-- No Google imagery, Street View, proprietary 3D tiles, logos or photographs were used.
+- No Google imagery, Street View, proprietary 3D tiles or logos were used. The only photographs are public-domain aerial photos from the US Department of Agriculture.
 
 ## Privacy
 

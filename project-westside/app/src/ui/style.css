@@ -31,3 +31,6 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #f1b53d;outline-of
 @media (prefers-reduced-motion:no-preference){#blade{transition:opacity .15s}}
 
 @media (max-width:360px){#mini{width:104px;height:104px}#keys{max-width:170px}}
+#aerial{display:none;left:50%;bottom:34px;transform:translateX(-50%);text-align:center;color:#fff;text-shadow:0 1px 8px #0b1a24b0,0 0 2px #0b1a24}#aerial p{margin:0 0 10px;font-weight:600}.up #aerial{display:block}.up #speed,.up [data-act=mode],.up [data-act=view],.up [data-act=reset],.up #stick,.up #brake{display:none!important}
+@media (max-width:760px){#aerial{bottom:auto;top:128px;width:calc(100vw - 36px)}}
+#settings{max-height:calc(100vh - 170px);max-height:calc(100dvh - 170px);overflow-y:auto;overscroll-behavior:contain}@media (max-width:760px){#settings{max-height:80vh}}

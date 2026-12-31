@@ -44,4 +44,4 @@ sh run_all.sh
 
 W A S D or arrows to move, Shift to sprint, Space to brake, E to change how you travel, V for the view, M for the map, L for names, R to reset. Click a building to identify it.
 
-Time and weather follow Santa Monica live. Choose your own in Settings.
+The sun, moon, light and weather all follow one clock. Live, that is Santa Monica right now. Move the time in Settings and you see that hour's measured weather or official forecast. Press B to see the city from above over real aerial photos.

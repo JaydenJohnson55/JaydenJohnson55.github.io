@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { NOISE, U } from '../world/materials';
+import { PHOTO, SKYDEF, SKYREF } from '../world/shade';
 
 const GLSL = /* glsl */`
 float glow;
@@ -49,8 +50,10 @@ vec4 cell(int k,int s,int c,int r,int nb,float bw,float fh){
   if(k==10) return c==(nb>>1)?none:mid(bw,fh,min((s&8)!=0?2.2:1.7,bw*.76),.75,2.15);
   if(k==11) return c==(nb>>1)?mid(bw,fh,min(2.4,bw*.8),.05,2.4):mid(bw,fh,min(1.5,bw*.52),.9,2.3);
   return none; }
-vec3 skyref(vec3 R){ float h=R.y+.10*vn(vec2(atan(R.x,R.z)*9.,3.)); vec3 s=mix(vec3(.46,.51,.54),vec3(.17,.31,.50),clamp(R.y*1.5,0.,1.)); return mix(vec3(.13,.135,.12),s,smoothstep(.10,.16,h))*(1.-uNight*.93); }
-vec3 glassy(vec3 V,vec3 N,vec3 inside){ float f=.09+.75*pow(1.-abs(dot(V,N)),4.); return mix(inside,skyref(reflect(V,N)),clamp(f+.10,0.,1.)); }
+/* What a pane mirrors: the real sky above, a dim street below. Reflected light is added on top of the lit wall, so it does not darken in shade. */
+vec3 mirror=vec3(0.);
+vec3 skyref(vec3 R){ float h=R.y+.10*vn(vec2(atan(R.x,R.z)*9.,3.)); return mix(uHaze*.20,skyAt(R),smoothstep(.06,.14,h)); }
+vec3 glassy(vec3 V,vec3 N,vec3 inside){ float f=clamp(.16+.72*pow(1.-abs(dot(V,N)),4.),0.,1.); vec3 R=reflect(V,N); mirror=skyref(R)*f+min(sunGlint(R,700.)*2.2,vec3(9.)); return inside*(1.-f); }
 /* a box-shaped room behind the pane; gives storefronts and offices depth without geometry */
 vec3 room(vec2 q,vec2 size,float D,vec3 rd,int h,bool shop){
   vec3 t=vec3((rd.x>0.?size.x-q.x:-q.x)/(abs(rd.x)<1e-4?1e-4:rd.x),(rd.y>0.?size.y-q.y:-q.y)/(abs(rd.y)<1e-4?1e-4:rd.y),D/max(rd.z,1e-3)); float m=min(t.x,min(t.y,t.z)); vec3 p=vec3(q,0.)+rd*m; float fade=1.-.62*clamp(p.z/D,0.,1.);
@@ -85,10 +88,10 @@ vec3 facade(){
   if(surf==10) return vec3(.47,.455,.43)*(.88+.16*vn(vW.xz*3.+vW.y*5.)+.06*big);
   if(surf==11){ int k=(s/2)%8; vec3 c=k==0?vec3(.36,.07,.055):k==1?vec3(.06,.23,.25):k==2?vec3(.07,.11,.21):k==3?vec3(.33,.18,.09):k==4?vec3(.055,.055,.06):k==5?vec3(.12,.21,.13):k==6?vec3(.58,.41,.12):vec3(.70,.69,.65); if(f==1){ return c*(1.-.45*ln(vF.y,.3,.008)); }
     vec2 p=vF; float a=.5*fwidth(p.x)+.002; float pn=0.; for(int i=0;i<4;i++){ vec2 lo=vec2(i%2==0?.13:.54,i<2?.22:1.12); vec2 hi=lo+vec2(.29,i<2?.70:.74); pn+=bx(p,lo,hi,vec2(a))-bx(p,lo+.025,hi-.025,vec2(a)); } return c*(1.-.45*pn)*(1.-.0*a)+vec3(.35,.28,.12)*(1.-smoothstep(.03,.03+a,distance(p,vec2(.88,1.0)))); }
-  if(surf==12){ if(f==1) return mix(vec3(.30,.38,.39),skyref(reflect(V,N)),.35); float px=max(fwidth(vF.x),1e-4); if(px<.055){ bool bar=fract(vF.x/.115)<.17||vF.y<.05||fract(vF.x/1.5)<.03; if(!bar) discard; } else if((int(gl_FragCoord.x)+int(gl_FragCoord.y)*2)%4!=0) discard; return metalc(s); }
+  if(surf==12){ if(f==1) return glassy(V,N,vec3(.24,.30,.31)); float px=max(fwidth(vF.x),1e-4); if(px<.055){ bool bar=fract(vF.x/.115)<.17||vF.y<.05||fract(vF.x/1.5)<.03; if(!bar) discard; } else if((int(gl_FragCoord.x)+int(gl_FragCoord.y)*2)%4!=0) discard; return metalc(s); }
   if(surf==13){ if(f==2){ glow=uNight*1.6; return vec3(.55,.50,.40); } if(f==1) return vec3(.42,.42,.41); return vec3(.60,.60,.57)*(1.-.5*ln(vF.y,.09,.02)*step(.12,vF.x)*step(.14,vF.y))*(.9+.14*big); }
   if(surf==14) return finish(f,wall,vec2(dot(vW.xz,vec2(N.z,-N.x)),vW.y));
-  if(surf==15){ vec3 c=mix(vec3(.018,.028,.062),skyref(reflect(V,N)),.12+.3*pow(1.-abs(dot(V,N)),3.)); return mix(c,vec3(.35,.36,.38),max(ln(vF.x,1.,.018),ln(vF.y,1.,.012))); }
+  if(surf==15){ vec3 c=glassy(V,N,vec3(.018,.028,.062)); return mix(c,vec3(.35,.36,.38),max(ln(vF.x,1.,.018),ln(vF.y,1.,.012))); }
   // ---- walls
   float bw=vS.x, fh=vS.y, u=vF.x, v=vF.y; vec2 uv=vec2(u,v); vec3 T=vec3(N.z,0.,-N.x), rd=vec3(dot(V,T),V.y,max(.12,-dot(V,N)));
   bool shopk=kind==3; vec3 bare=sty==5&&f==5?vec3(.55,.54,.51):wall; vec3 col=finish(f,bare,uv);
@@ -102,16 +105,16 @@ vec3 facade(){
   // recess: slide the sample along the view ray to the back of the reveal
   float R=shopk?.22:kind==9||kind==4?.03:.13; vec2 q=p+rd.xy/rd.z*R*step(dist,140.); bool hitX=q.x<o.x||q.x>o.z, hitY=q.y<o.y||q.y>o.w;
   if(hitX||hitY){ g=kind==9?fr:(hitY&&q.y<o.y?col*.95:hitY?col*.38:col*.62); return mix(col,g,w); }
-  bool home=sty<=1; float lit=ih(s+c*3,r+7,c)%100<46?1.:0.; vec3 in3; vec2 hs=vec2(bw,fh);
+  bool home=sty<=1; float lit=ih(s+c*3,r+7,c)%100<(shopk?82:46)?1.:0.; vec3 in3; vec2 hs=vec2(bw,fh);
   if(dist<130.&&uDetail>.5){ in3=room(q,hs,shopk?6.5:home?3.6:5.5,rd,h,shopk); } else in3=vec3(.055,.06,.065)*(.8+.5*float(h)/251.)*(shopk?1.6:1.);
   float cover=0.;
   if(home&&kind!=3){ int b=ih(s,c+9,r+3)%6; vec3 cl=mix(vec3(.62,.59,.52),vec3(.50,.49,.47),float(h%5)/4.); float t=(o.w-q.y)/(o.w-o.y), e=min(q.x-o.x,o.z-q.x)/(o.z-o.x); cover=b==0?1.:b<3?step(t,.30+.09*float(h%5)):b==3?step(e,.17):0.; float fold=b==3?.8+.2*sin(q.x*46.):1.-.28*ln(q.y,.055,.008); in3=mix(in3,cl*fold*.75,cover); }
   if(sty==3||sty==4){ float t=(o.w-q.y)/(o.w-o.y); cover=step(t,float(ih(s,c,r+11)%7)*.10-.1); in3=mix(in3,vec3(.44,.43,.40)*(1.-.2*ln(q.y,.05,.007)),cover*.8); }
-  g=glassy(V,N,in3); if(kind==9){ float sp=1.-smoothstep(.70,.72,q.y); vec3 tint=s%3==0?vec3(.05,.11,.13):s%3==1?vec3(.05,.07,.10):vec3(.09,.085,.07); g=mix(mix(in3*.5+tint*.6,skyref(reflect(V,N)),.32+.5*pow(1.-abs(dot(V,N)),4.)),tint*.9+.12*skyref(reflect(V,N)),sp); lit*=1.-sp; }
+  g=glassy(V,N,in3); if(kind==9){ float sp=1.-smoothstep(.70,.72,q.y); vec3 tint=s%3==0?vec3(.05,.11,.13):s%3==1?vec3(.05,.07,.10):vec3(.09,.085,.07); vec3 R=reflect(V,N); float f=mix(.36,.14,sp)+.5*pow(1.-abs(dot(V,N)),4.); mirror=skyref(R)*f+min(sunGlint(R,700.)*3.,vec3(12.)); g=mix(in3*.5+tint*.6,tint*.9,sp)*(1.-f); lit*=1.-sp; }
   // sash
   float wd=o.z-o.x, ht=o.w-o.y, a=.6*max(fwidth(p.x),fwidth(p.y))+.001, ew=shopk?.05:kind==9||kind==4?.03:.055, m=1.-bx(q,o.xy+ew,o.zw-ew,vec2(a)); float mx=o.x+wd*.5;
   if(kind==4) m=max(m,1.-smoothstep(.03,.03+a,min(abs(q.x-bw*.5),min(q.x,bw-q.x)))); else if(shopk) m=max(m,1.-smoothstep(.03,.03+a,abs(q.y-(o.w-.53)))); else if(kind!=9){ if(wd>1.05) m=max(m,1.-smoothstep(.028,.028+a,abs(q.x-mx))); if(home&&(s&64)==0&&ht<1.7) m=max(m,1.-smoothstep(.022,.022+a,abs(q.y-(o.y+ht*.52)))); if(home&&(s&192)==0){ vec2 z=(q-o.xy)/vec2(wd/max(2.,floor(wd/.33)),ht/4.); vec2 d=abs(fract(z+.5)-.5)*vec2(wd/max(2.,floor(wd/.33)),ht/4.); m=max(m,(1.-smoothstep(.011,.011+a,min(d.x,d.y)))*clamp(1.-a*14.,0.,1.)); } }
-  g=mix(g,fr,m); g*=mix(.62,1.,smoothstep(0.,.16,o.w-q.y)); glow=lit*uNight*w*(1.-m)*(shopk?1.05:.55)*(.55+1.1*dot(in3,vec3(.5)))*(1.-.35*cover); return mix(col,g,w);
+  g=mix(g,fr,m); mirror*=w*(1.-m); g*=mix(.62,1.,smoothstep(0.,.16,o.w-q.y)); glow=lit*uNight*w*(1.-m)*(shopk?.62:.42)*(.55+1.1*dot(in3,vec3(.5)))*(1.-.35*cover); return mix(col,g,w);
 }`;
 
 export function buildingMaterial() {
@@ -119,8 +122,8 @@ export function buildingMaterial() {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 a; attribute vec4 b; flat varying vec4 vA; varying vec2 vF; flat varying vec2 vS; varying vec3 vW; varying vec3 vNw;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvA=a; vF=b.xy; vS=b.zw; vW=(modelMatrix*vec4(position,1.)).xyz; vNw=normal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vF; flat varying vec2 vS; varying vec3 vW; varying vec3 vNw; uniform float uNight,uDetail;\n${NOISE}\n${GLSL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb=facade(); if(vNw.y<-.4) diffuseColor.rgb=min(diffuseColor.rgb*1.9+.03,vec3(.9));   /* light bounced off the pavement */`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.72,.42)*glow;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vF; flat varying vec2 vS; varying vec3 vW; varying vec3 vNw; uniform float uNight,uDetail,uAbove;\n${NOISE}\n${SKYDEF}\n${SKYREF}\n${PHOTO}\n${GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb=facade(); { int sf=int(vA.z+.5)&15; if((sf==1||sf==2)&&vNw.y>.3){ vec4 h=photo(vW.xz,0.); if(h.a>.5){ float lc=dot(diffuseColor.rgb,vec3(.33)), k=sf==1?.80:.62; diffuseColor.rgb=mix(diffuseColor.rgb,h.rgb*mix(1.,clamp(lc/.26,.7,1.25),.35*(1.-uAbove)),max(k,uAbove)); } } } if(vNw.y<-.4) diffuseColor.rgb=min(diffuseColor.rgb*1.9+.03,vec3(.9));   /* light bounced off the pavement */`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.72,.42)*glow+mirror;`);
   };
-  m.customProgramCacheKey = () => 'bld3'; return m;
+  m.customProgramCacheKey = () => 'bld4'; return m;
 }

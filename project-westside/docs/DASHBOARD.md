@@ -32,7 +32,7 @@ Agent usage: 06 used about 252,000 tokens in 20 minutes. 05, 06b and 08b used ab
 | Car segments, each legal direction | 31,198 | 31,409 |
 | Car segments in continuous drives (417 restarts after failures) | 31,073 | 31,409 |
 | Long drives across town | 18 | 20 |
-| Unit and world tests | 91 | 91 |
+| Unit and world tests | 101 | 101 |
 
 Left out of robot tests and disclosed: paths through buildings, private roads and tunnels. For cars that is 1,017 private, 190 closed, 33 covered and 47 indoor segments. 194 mapped gates and bollards are not modeled.
 
@@ -58,7 +58,7 @@ Measured on a 4-core cloud machine **without a graphics card**, so frame rates b
 | Time until you can move | 1.3 s, local server |
 | Data for the first area, low graphics | 2.7 MB |
 | JavaScript memory after use | about 130 MB |
-| Triangles, low / medium / high | about 0.7 / 1.5 / 1.8 million |
+| Triangles at medium, two test spots | about 2.3 to 2.6 million, up from 1.5 before the December 31 graphics update |
 | Frame rate on a real graphics card | **Not measured.** The 30 fps target is unverified. |
 
 Turn on "Show performance" in Settings to read the numbers on your own computer.

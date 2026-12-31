@@ -7,7 +7,7 @@ type G = THREE.BufferGeometry; export type V3 = [number, number, number];
 export const lit = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 /** Unlit, additive-looking bulbs. Hidden by day. */
 export const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
-export const bulbs = new THREE.PointsMaterial({ color: 0xffd9a0, size: .26, sizeAttenuation: true });
+export const bulbs = new THREE.PointsMaterial({ color: 0xffd9a0, size: .14, sizeAttenuation: true });
 /** Sign faces, lit from within after dark. */
 export const signs = new Set<THREE.MeshLambertMaterial>();
 

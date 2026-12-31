@@ -1,5 +1,6 @@
 /** Streams tiles around the player: worker decode, budgeted upload, distance LOD, disposal. */
 import * as THREE from 'three';
+import './shade';
 import { CollisionWorld } from './collide';
 import { Q, TILE, decodeTile, heightAt, type TileRaw } from './format';
 import type { Built } from './build.worker';
@@ -15,7 +16,7 @@ export class Streamer {
   group = new THREE.Group(); live = new Map<string, Live>(); index = new Map<string, number>(); radius = 800; detailRadius = 320; treeRadius = 170;
   private workers: Worker[] = []; private busy = new Set<string>(); private ready: { id: string; out: Built }[] = []; private failed = new Map<string, number>(); private rr = 0;
   gmat = groundMaterial(); mmat = groundMaterial(true); bmat = buildingMaterial(); downloaded = 0; hide = new Set<string>();
-  onTile?: (raw: TileRaw) => void;
+  onTile?: (raw: TileRaw) => void; onAny?: () => void;
   constructor(public world: CollisionWorld, tiles: number[][], private base: string, private packs?: Record<string, number[]>) {
     for (const [x, z, b] of tiles) this.index.set(`${x}_${z}`, b);
     for (let i = 0; i < 2; i++) { const w = new Worker(new URL('./build.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { this.busy.delete(e.data.id); if (e.data.err) { this.failed.set(e.data.id, performance.now()); console.warn(`tile ${e.data.id}: ${e.data.err}`); } else this.ready.push(e.data); }; this.workers.push(w); }
@@ -32,7 +33,7 @@ export class Streamer {
     for (const t of this.live.values()) {
       const d = this.dist(t.id, x, z); if (d > this.radius + TILE * .75) { this.unmount(t); continue; }
       const near = d < this.detailRadius; for (const o of t.near) o.visible = near;
-      t.trees.forEach((m, i) => m.visible = (d < this.treeRadius) === (i % 2 === 0));
+      const close = d < this.treeRadius; t.trees.forEach((m, i) => { if (i % 2) m.userData.close = close; else m.visible = close; });
     }
   }
   private mesh(g: Geo, mat: THREE.Material, y0: number, y1: number) {
@@ -42,7 +43,7 @@ export class Streamer {
   private mount(id: string, o: Built) {
     const raw = applyOverrides(decodeTile(o.raw)), group = new THREE.Group(), L: Live = { id, tx: raw.tx, tz: raw.tz, group, near: [], trees: [], bytes: this.index.get(id) ?? 0, raw }; this.downloaded += L.bytes;
     group.position.set(raw.tx * TILE, 0, raw.tz * TILE);
-    const g = this.mesh(o.ground, this.gmat, o.y0, o.y1); g.receiveShadow = true; group.add(g);
+    const g = this.mesh(o.ground, this.gmat, o.y0, o.y1); g.receiveShadow = true; g.renderOrder = 2; group.add(g);
     if (o.marks.idx.length) { const m = this.mesh(o.marks, this.mmat, 0, 0); m.receiveShadow = true; group.add(m); L.near.push(m); }
     if (o.bld.idx.length) { const m = this.mesh(o.bld, this.bmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); }
     if (o.det.idx.length) { const m = this.mesh(o.det, this.bmat, 0, 0); m.castShadow = m.receiveShadow = true; group.add(m); L.near.push(m); }
@@ -52,11 +53,11 @@ export class Streamer {
     forms.forEach((ids, form) => {
       if (!ids.length) return; const hi = new THREE.InstancedMesh(TREES[form][0], treeMat, ids.length), lo = new THREE.InstancedMesh(TREES[form][1], treeMat, ids.length);
       ids.forEach((i, k) => { const x = raw.tree[i] / Q, z = raw.tree[i + 1] / Q, h = raw.tree[i + 2] / 5, r = raw.tree[i + 3] / 20, palm = form === 1 || form === 2, w = palm ? Math.max(form === 2 ? 2 : 1.5, r) : r * 1.12, leaf = LEAF[raw.tree[i + 4] >> 4 & 7] ?? LEAF[0]; q.setFromAxisAngle(up, (i * 2.399) % 6.28); mx.compose(v.set(x, heightAt(raw.height, x, z) + .05, z), q, s.set(w, h, w)); hi.setMatrixAt(k, mx); hi.setColorAt(k, palm ? LEAF[0][2] : leaf[(i / 5) % leaf.length]); });
-      lo.instanceMatrix = hi.instanceMatrix; lo.instanceColor = hi.instanceColor; for (const m of [hi, lo]) { m.castShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); } hi.visible = false; L.trees.push(hi, lo);
+      lo.instanceMatrix = hi.instanceMatrix; lo.instanceColor = hi.instanceColor; /* The simple tree always casts the shadow. Up close the detailed one is drawn in its place. */ lo.castShadow = true; lo.onBeforeRender = () => { if (lo.userData.close) lo.count = 0; }; lo.onAfterRender = () => { lo.count = ids.length; }; for (const m of [hi, lo]) { m.renderOrder = 1; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); } hi.visible = false; L.trees.push(hi, lo);
     });
     const by: number[][] = FURNITURE.map(() => []); for (let i = 0; i < raw.furn.length; i += 4) by[raw.furn[i + 2]]?.push(i);
     by.forEach((ids, k) => { if (!ids.length) return; const m = new THREE.InstancedMesh(FURNITURE[k], propMat, ids.length); ids.forEach((i, n) => { const x = raw.furn[i] / Q, z = raw.furn[i + 1] / Q; q.setFromAxisAngle(up, -raw.furn[i + 3] / 255 * Math.PI * 2); mx.compose(v.set(x, heightAt(raw.height, x, z) + .1, z), q, s.set(1, 1, 1)); m.setMatrixAt(n, mx); }); m.castShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m); L.near.push(m); });
-    this.group.add(group); group.updateMatrixWorld(true); this.live.set(id, L); this.world.add(raw); this.onTile?.(raw);
+    this.group.add(group); group.updateMatrixWorld(true); this.live.set(id, L); this.world.add(raw); this.onTile?.(raw); this.onAny?.();
   }
   private unmount(t: Live) { this.group.remove(t.group); t.group.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); else if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.world.remove(t.id); this.live.delete(t.id); }
 }

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { PHOTO, SKYDEF, SKYREF } from './shade';
 
 /** Shared uniforms, updated once per frame. */
-export const U = { uNight: { value: 0 }, uTime: { value: 0 }, uDetail: { value: 1 }, uWet: { value: 0 }, uWindV: { value: new THREE.Vector2(2, 0) } };
+export const U = { uNight: { value: 0 }, uTime: { value: 0 }, uDetail: { value: 1 }, uWet: { value: 0 }, uWindV: { value: new THREE.Vector2(2, 0) },
+  uSky: { value: null as THREE.Texture | null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color(.5, .6, .7) }, uSunCol: { value: new THREE.Color() }, uCover: { value: 0 }, uAir: { value: 1 / 12000 }, uAbove: { value: 0 },
+  uPhoto: { value: null as THREE.Texture | null }, uPhotoAt: { value: null as THREE.Texture | null }, uPhotoBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -25,7 +28,10 @@ export function groundMaterial(marks = false) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uSurf: { value: surf } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 a; flat varying vec4 vA; varying vec2 vK; varying vec3 vW;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvA=a; vK=a.yz/255.; vW=(modelMatrix*vec4(position,1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vK; varying vec3 vW; uniform float uDetail,uWet; uniform sampler2D uSurf; float gBump=0.; float gAlpha=1.;\n${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying vec4 vA; varying vec2 vK; varying vec3 vW; uniform float uDetail,uWet,uNight,uAbove; uniform sampler2D uSurf; float gBump=0.; float gAlpha=1.;\n${NOISE}\n${SKYDEF}\n${SKYREF}\n${PHOTO}
+/* The drawn surface up close, the photograph further away. Up close the photograph still sets the overall tone, so real patches, worn lanes and dry lawns show. */
+vec3 real(vec3 c,float k,vec2 p,float dist){ if(k>=16.&&k!=20.) return c; vec4 h=photo(p,0.); if(h.a<.5) return c; float road=(k==1.||k==12.)?1.:0.; if(uDetail<.5) return mix(c,h.rgb,max(smoothstep(12.,90.,dist)*(road>.5?.62:.86),uAbove*.97)); if(uAbove>.98) return h.rgb; float fk=smoothstep(28.,120.,dist)*(road>.5?.62:.86); if(dist>125.) return mix(c,h.rgb,max(fk,uAbove*.97)); vec3 b=photo(p,4.).rgb; float lb=dot(b,vec3(.3,.55,.15)), lc=dot(c,vec3(.3,.55,.15)); vec3 tone=clamp(b/max(lc,.02),vec3(.62),vec3(1.5)); float green=(k==3.||k==8.||k==9.||k==15.)?1.:0.;
+  vec3 near=c*mix(vec3(1.),mix(vec3(clamp(lb/max(lc,.02),.7,1.35)),tone,.45+.3*green),road>.5?.30:.55); return mix(near,h.rgb,max(fk,uAbove*.97)); }
 vec4 tx(vec2 p){ return texture2D(uSurf,p); }
 float line(float d,float w){ float a=fwidth(d)+1e-5; return (1.-smoothstep(w,w+a,abs(d)))*clamp(w*2./a+.15,0.,1.); }
 float joint(float x,float w){ return line(abs(fract(x-.5)-.5),w); }
@@ -39,7 +45,7 @@ vec3 asphalt(vec2 p,vec2 q,float near,float age){
   c*=1.+ag*.62+(k.g-.5)*.22; gBump=f.r*.0045*near;
   vec2 cell=floor(q/vec2(9.,5.)); float id=h21(cell); vec2 u=fract(q/vec2(9.,5.))*vec2(9.,5.); vec2 sz=vec2(1.2+2.6*h21(cell+7.),.8+1.2*h21(cell+3.)); float pd=box2(u,vec2(4.5,2.5),sz);
   if(id>.86){ float in_=1.-smoothstep(0.,.03,pd); c=mix(c,vec3(.082,.084,.088)*(1.+ag*.5),in_*.75); c*=1.-.35*line(pd,.03); }
-  float cr=cracks(p); c=mix(c,vec3(.06,.06,.063),cr*.55); gBump+=cr*.004*near; return c; }
+  float cr=cracks(p); c=mix(c,vec3(.075,.075,.077),cr*.34); return c; }
 vec3 concrete(vec2 p,vec2 q,float near,float size,vec3 base){
   vec4 f=tx(p*.7), l=tx(p*.019); vec2 id=floor(q/size); float s=h21(id); vec3 c=base*(1.+(s-.5)*.17+(l.g-.5)*.3+(f.b-.5)*(.1+.25*near));
   c=mix(c,c*vec3(1.05,1.,.93),h21(id+9.)); float j=max(joint(q.x/size,.006/size*1.5),joint(q.y/size,.006/size*1.5)); c*=1.-.42*j;
@@ -93,20 +99,21 @@ vec3 groundColor(float c, vec2 p, float dist){
   if(c>=39.&&c<=47.){ gAlpha*=A; return w; }
   { vec4 g=tx(p*.33); vec3 k=mix(vec3(.31,.295,.27),vec3(.235,.225,.205),smoothstep(.35,.7,big)); return mix(k*(.9+.3*(mid-.5)+.3*(fine-.5)),concrete(p,q,near,3.2,k*1.1),step(.45,vn(floor(p/34.)+.5)))*(1.+(g.b-.5)*.15); }
 }
-vec3 bumpN(vec3 n,float h,vec3 pos){ vec3 sx=dFdx(pos),sy=dFdy(pos); vec3 r1=cross(sy,n),r2=cross(n,sx); float det=dot(sx,r1)*(gl_FrontFacing?1.:-1.); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*n-g); }`).replace('#include <color_fragment>', `#include <color_fragment>\nfloat gD=distance(vW,cameraPosition); diffuseColor.rgb=groundColor(vA.x,vW.xz,gD); diffuseColor.a*=gAlpha; { vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-clamp(V.y,0.,1.),5.), hard=(vA.x==3.||vA.x==4.||vA.x==8.||vA.x==9.||vA.x==11.||vA.x==15.)?.12:1., pool=uWet*hard*(.55+.6*smoothstep(.5,.7,tx(vW.xz*.03).g)); diffuseColor.rgb*=1.-.42*uWet; diffuseColor.rgb+=vec3(.030,.034,.040)*fr+vec3(.20,.23,.27)*(.05+.95*fr)*pool; }`)
+vec3 bumpN(vec3 n,float h,vec3 pos){ vec3 sx=dFdx(pos),sy=dFdy(pos); vec3 r1=cross(sy,n),r2=cross(n,sx); float det=dot(sx,r1)*(gl_FrontFacing?1.:-1.); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*n-g); }`).replace('#include <color_fragment>', `#include <color_fragment>\nfloat gD=distance(vW,cameraPosition); diffuseColor.rgb=real(groundColor(vA.x,vW.xz,gD),vA.x,vW.xz,gD); vec3 gShine=vec3(0.); diffuseColor.a*=gAlpha; { vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-clamp(V.y,0.,1.),5.), hard=(vA.x==3.||vA.x==4.||vA.x==8.||vA.x==9.||vA.x==11.||vA.x==15.)?.12:1., pool=uWet*hard*(.55+.6*smoothstep(.5,.7,tx(vW.xz*.03).g)); diffuseColor.rgb*=1.-.42*uWet; gShine=skyAt(reflect(-V,vec3(0.,1.,0.)))*(.035*fr+(.03+.42*fr)*pool*mix(1.,.45,smoothstep(12.,90.,gD)))*(1.-uAbove*.6)+sunGlint(normalize(reflect(-V,vec3(0.,1.,0.))),90.)*(.05+.5*fr)*pool; }`)
+      .replace('#include <opaque_fragment>', 'outgoingLight+=gShine;\n#include <opaque_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif(gBump!=0.&&gD<30.) normal=bumpN(normal,gBump*1.6,-vViewPosition);`);
   };
-  m.customProgramCacheKey = () => 'ground2'; return m;
+  m.customProgramCacheKey = () => 'ground3'; return m;
 }
 
+/** Open ocean. Reflects the real sky colour and carries a true glitter path under the sun. */
 export function waterMaterial() {
-  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { sun: { value: new THREE.Vector3(0, 1, 0) }, uTime: { value: 0 }, uDay: { value: 1 } }]), fog: true,
+  const m = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), uSky: U.uSky, uSunDir: U.uSunDir, uHaze: U.uHaze, uSunCol: U.uSunCol, uCover: U.uCover, uNight: U.uNight, uWindV: U.uWindV }, fog: true,
     vertexShader: `varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `varying vec3 vW; uniform vec3 sun; uniform float uTime,uDay;\n#include <common>\n#include <fog_pars_fragment>\n${NOISE}
-void main(){ vec2 p=vW.xz; float d=distance(vW,cameraPosition), k=exp(-d/500.); float t=uTime;
- float e=.25; float a=vn(p*.22+vec2(t*.35,t*.1))+.5*vn(p*.7-vec2(t*.5,0.))+.25*vn(p*2.1+t*.6); float ax=vn((p+vec2(e,0.))*.22+vec2(t*.35,t*.1))+.5*vn((p+vec2(e,0.))*.7-vec2(t*.5,0.)); float az=vn((p+vec2(0.,e))*.22+vec2(t*.35,t*.1))+.5*vn((p+vec2(0.,e))*.7-vec2(t*.5,0.)); float b=a-.25*vn(p*2.1+t*.6);
- vec3 n=normalize(vec3((b-ax)*(.3+k*1.),1.,(b-az)*(.3+k*1.))), V=normalize(cameraPosition-vW); float f=.03+.97*pow(1.-max(dot(n,V),0.),5.);
- vec3 c=mix(vec3(.012,.085,.105),vec3(.36,.47,.55),clamp(f,0.,1.)); c+=vec3(1.,.9,.7)*pow(max(dot(reflect(-V,n),sun),0.),140.)*1.4; c*=mix(.05,1.,uDay);
- gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}` });
+    fragmentShader: `varying vec3 vW; uniform float uTime,uNight; uniform vec2 uWindV;\n#include <common>\n#include <fog_pars_fragment>\n${NOISE}\n${SKYDEF}\n${SKYREF}
+vec2 wave(vec2 p,float d){ float t=uTime, w=clamp(length(uWindV)/8.,.35,1.6); vec2 g=vec2(0.); float f=.045,a=.9; vec2 q=p; for(int i=0;i<6;i++){ float k=clamp(1.6-d*f*.02,0.,1.); if(k<=0.) break; vec2 o=vec2(t*(.18+.05*float(i)),t*(.11-.03*float(i)))*sqrt(f)*3.; float n=vn(q*f+o), e=.35; g+=vec2(vn((q+vec2(e/f*.5,0.))*f+o)-n,vn((q+vec2(0.,e/f*.5))*f+o)-n)*a*k; q=mat2(.8,.6,-.6,.8)*q; f*=2.1; a*=.80; } return g*w; }
+void main(){ vec2 p=vW.xz; vec3 E=cameraPosition-vW; float d=length(E); vec3 V=E/d; vec2 g=wave(p,d); vec3 n=normalize(vec3(-g.x*.55,1.,-g.y*.55)); float c0=max(dot(n,V),0.), f=.02+.98*pow(1.-c0,5.)*mix(1.,.55,smoothstep(0.,3000.,d)); vec3 R=reflect(-V,n); R.y=abs(R.y)+.02; R=normalize(R);
+ float lit=dot(uHaze,vec3(.33)); vec3 body=vec3(.012,.060,.072)*(lit*1.7+.004)+vec3(.02,.07,.06)*lit*smoothstep(.1,.5,g.x+g.y);
+ vec3 c=mix(body,skyAt(R),clamp(f,0.,1.)); float sh=mix(420.,60.,smoothstep(50.,2500.,d)); c+=uSunCol*pow(max(dot(R,uSunDir),0.),sh)*(1.-uCover)*mix(1.2,.07,smoothstep(50.,2500.,d)); gl_FragColor=vec4(c,1.);\n#include <fog_fragment>\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
   return m;
 }

@@ -1,12 +1,19 @@
-<p>A 1:1 model of Santa Monica and Mar Vista that runs in a browser. One unit is one meter, and nothing is stretched to make it easier. You can walk, ride or drive every mapped street, search for a place and have it take you there, and the sun and weather follow the real Santa Monica.</p>
+<p>A 1:1 model of Santa Monica and Mar Vista that runs in a browser. One unit is one meter, and nothing is stretched to make it easier. You can walk, ride or drive every mapped street, search for a place and have it take you there, and one clock drives the sun, the moon and the weather. Move the time and you get that hour's measured weather or official forecast.</p>
 <figure>
   <img src="../assets/img/westside-city-hall.jpg" alt="A cyclist facing Santa Monica City Hall in the model" loading="lazy">
   <figcaption>City Hall. The footprint and height are measured. The windows and trim are a best guess.</figcaption>
 </figure>
 
+<figure>
+  <img src="../assets/img/westside-from-above.jpg" width="1600" height="900" alt="Downtown Santa Monica and the beach seen from above in the model" loading="lazy">
+  <figcaption>Downtown from above. The ground and roofs use public aerial photos from 2022, and the buildings are measured.</figcaption>
+</figure>
+
 <h3>How it works</h3>
 <ul>
   <li><b>The city comes from open data.</b> Streets and 43,806 building footprints come from OpenStreetMap through Overture Maps. Ground, roofs and heights come from US Geological Survey aerial lidar. About 34,000 trees come from the city's own inventory, with their species.</li>
+  <li><b>The sky is calculated.</b> Sunrise and sunset land within a minute of the National Weather Service's own times for this spot, and sunset colors come from how air scatters light.</li>
+  <li><b>The ground is photographed.</b> Public-domain aerial photos color the ground and roofs, and fill a satellite map and a view from above.</li>
   <li><b>It streams.</b> The map is cut into 560 tiles that load around you, so you can start moving in seconds.</li>
   <li><b>Robots test it.</b> Walkers, cyclists and drivers use the same physics as the player and cover every legal street and path. Bikes finish 17,424 of 17,430 segments.</li>
 </ul>

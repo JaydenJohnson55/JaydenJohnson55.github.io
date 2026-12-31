@@ -27,13 +27,14 @@
 <tr><td>Notable buildings and landmarks</td><td>Real footprint and height, hand-modeled detail</td><td>Position and size measured where noted, detail approximate</td></tr>
 <tr><td>Business names</td><td>Overture Places</td><td>Real listings that may be out of date. Sign position, lettering and color are invented. No logos are used.</td></tr>
 <tr><td>Street and park trees in Santa Monica</td><td>City of Santa Monica tree inventory, with height from lidar</td><td>Position and species surveyed by the city. Drawn as one of seven general shapes.</td></tr>
+<tr><td>Color of ground and roofs, satellite map</td><td>USDA aerial photos, May 11, 2022</td><td>Real photos at 60 cm per pixel, public domain. Up close, surfaces are drawn and only tinted by the photo.</td></tr>
 <tr><td>Other trees</td><td>Detected in lidar canopy</td><td>Position and height measured, species and shape approximate</td></tr>
 <tr><td>Signals, hydrants, benches, meters</td><td>OpenStreetMap and City of Santa Monica</td><td>Mapped, and incomplete</td></tr>
-<tr><td>Time, sun and weather</td><td>Real date and clock in Santa Monica. National Weather Service station at Santa Monica Airport, with LAX as backup.</td><td>Live. The sun's position is calculated. Cloud shapes are generated to match the reported cover.</td></tr>
+<tr><td>Time, sun and weather</td><td>Real date and clock in Santa Monica. National Weather Service: the Santa Monica Airport station for now and earlier today, with LAX as backup, and the official forecast for later.</td><td>Live. The sun's position is calculated. Cloud shapes are generated to match the reported cover.</td></tr>
 <tr><td>Cars and people</td><td>Simulation</td><td>Invented</td></tr>
 <tr><td>Mar Vista boundary</td><td>Traced along bounding streets</td><td>Approximate. The city's official polygon was not available.</td></tr>
 </tbody></table>
-<p>Homes are shown only as shapes. Clicking one never shows an address, and no interiors, residents or street photos are used anywhere.</p></section>
+<p>Homes are shown only as shapes, with roofs colored by a public aerial photo too coarse to show a person. Clicking one never shows an address, and no interiors, residents or street photos are used anywhere.</p></section>
 <section><h2>Measured accuracy</h2><div id="acc"><p>Loading results.</p></div></section>
 <section><h2>Robot test results</h2><div id="qa"><p>Loading results.</p></div>
 <p>The robots use the same physics and collision as the player. A segment fails if the robot gets stuck, falls through the ground, or passes under a bridge it was meant to cross. Bikes may cut corners: how far they stray is logged but is not a failure. A clean sidewalk may still have a step of up to 24 cm or cross up to 9 m of driveway or side street. Private roads, tunnels and paths inside buildings are left out, and the last rows count them.</p></section>
@@ -44,7 +45,8 @@
 <li><a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>, release <span data-r="overture"></span>. Transportation and buildings under ODbL, including Microsoft building footprints. Places under CDLA Permissive 2.0, Apache 2.0 and CC0, depending on the source.</li>
 <li><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a>, Los Angeles 2023 lidar and 1 m elevation model. Public domain.</li>
 <li><a href="https://gis.santamonica.gov/server/rest/services">City of Santa Monica GIS</a>. Tree inventory, signal poles and parking meters, plus the bike network and city limits used as checks. Public city data, retrieved December 2026.</li>
-<li><a href="https://www.weather.gov/documentation/services-web-api">National Weather Service</a> observations, public domain. Your browser asks api.weather.gov directly. Nothing else on this page contacts another site.</li>
+<li><a href="https://naip-usdaonline.hub.arcgis.com/">USDA National Agriculture Imagery Program</a> aerial photos, served by the USGS National Map. Public domain.</li>
+<li><a href="https://www.weather.gov/documentation/services-web-api">National Weather Service</a> observations and forecast, public domain. Your browser asks api.weather.gov directly. Nothing else on this page contacts another site.</li>
 <li>Airport runway end positions, width and elevations, used as an independent check: FAA data through <a href="https://airnav.com/airport/KSMO">AirNav</a>.</li>
 <li><a href="https://threejs.org">Three.js</a>, MIT. Overpass typeface, SIL Open Font License. <a href="licenses.txt">Full license texts</a>.</li></ul>
 <p>The derived map files served with this page contain OpenStreetMap data and are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a> (<a href="data/LICENSE.txt">notice</a>). The pipeline that creates them is in the <a href="https://github.com/JaydenJohnson55/JaydenJohnson55.github.io/tree/main/project-westside">project repository</a>.</p></section>
