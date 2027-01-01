@@ -32,7 +32,8 @@ def init():
     global AIR, RWY, OSMT, HYD, F, LAT, SEG, SEGT, COVER, COVT, COVC, BT, B, JT, JR, JP, WALKT, DECKZ, PIERS, CORR
     F = pickle.load(open(WORK / "features.pkl", "rb")); LAT = np.load(WORK / "lattice.npy"); SEG = F["segs"]
     ways = json.loads((RAW / "osm_tags.json").read_text())["ways"]; OSMT = {s["way"]: ways.get(s["way"][1:], {}) for s in SEG if s["way"]}
-    HYD = {k: shapely.STRtree([Point(x, y) for q, x, y in F["furn"] if int(q) == k]) for k in (2, 3, 7)}
+    F["furn"] = la_furniture(F)
+    HYD = {k: shapely.STRtree([Point(x, y) for q, x, y in F["furn"] if int(q) == k] + ([Point(q["geometry"]["x"], q["geometry"]["y"]) for q in json.loads((RAW / "la_stops.json").read_text())["features"]] if k == 2 and (RAW / "la_stops.json").exists() else [])) for k in (2, 3, 7)}
     # ground-level geometry of every segment (bridges and tunnels are not on the ground)
     for s in SEG:
         g = s["g"]; cut = sorted(s["bridge"] + s["tunnel"]); parts = []; p = 0
@@ -82,6 +83,32 @@ def init():
                 deg[c].append((e, s["w"], s["g"].interpolate(at, True)))
     J = [(max(w for _, w, _ in v), v[0][2]) for v in deg.values() if sum(e for e, _, _ in v) >= 3]
     JP = [p for _, p in J]; JR = [w / 2 + 1.2 for w, _ in J]; JT = shapely.STRtree(JP)
+
+def la_furniture(F):
+    """Los Angeles lists its own stop signs, with the way they face, and its signalled junctions. The app draws those stop signs itself, so mapped ones beside them go.
+    Signals are listed as one point per junction; a pole goes at the far right corner of each approach, as the city does, unless signals are mapped there already."""
+    A = np.asarray(F["furn"], float)
+    if not (RAW / "la_stops.json").exists(): return A
+    J = lambda n: [(q["geometry"]["x"], q["geometry"]["y"]) for q in json.loads((RAW / f"{n}.json").read_text())["features"] if q.get("geometry")]
+    T = shapely.STRtree([Point(p) for p in J("la_stops")]); keep = np.array([not (int(k) == 2 and len(T.query(Point(x, y).buffer(18), predicate="intersects"))) for k, x, y in A]); A = A[keep]; gone = int((~keep).sum())
+    old = shapely.STRtree([Point(x, y) for k, x, y in A if int(k) == 1]) if (A[:, 0] == 1).any() else None; R = [s for s in F["segs"] if s["cls"] in ("primary", "secondary", "tertiary", "residential", "unclassified", "trunk") and not s["tunnel"]]; RT = shapely.STRtree([s["g"] for s in R]); new = []
+    for x, y in J("la_signals"):
+        c = Point(x, y)
+        if old is not None and len(old.query(c.buffer(38), predicate="intersects")): continue
+        arms = []
+        for i in RT.query(c.buffer(26), predicate="intersects"):
+            s = R[i]; g = s["g"]; k = g.project(c)
+            for d in (-1, 1):       # each way out of the junction along this street
+                far = k + d * 30
+                if 0 <= far <= g.length or (d > 0 and g.length - k > 14) or (d < 0 and k > 14):
+                    p, q = g.interpolate(k), g.interpolate(min(g.length, max(0, far))); u = np.array([q.x - p.x, q.y - p.y]); u /= np.hypot(*u) or 1
+                    inbound = not s["one"] or (d < 0) != s["rev"]
+                    if all(u @ v[0] < .8 for v in arms): arms.append((u, s["w"], inbound))
+        if len(arms) < 3: continue
+        for u, w, inbound in arms:
+            if not inbound: continue
+            t = -u; r = np.array([t[1], -t[0]]); cross = max([a[1] for a in arms if abs(a[0] @ u) < .6] or [w]); new.append((1, *(np.array([x, y]) + t * (cross / 2 + 2.2) + r * (w / 2 + 1.3))))
+    print(gone, "mapped stop signs replaced,", len(new), "signal poles added", flush=True); return np.vstack([A, new]) if new else A
 
 def rail_gaps(cut):
     """Guard rails open where another way joins the bridge (shared connector), never merely where one passes below."""

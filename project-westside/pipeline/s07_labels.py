@@ -35,7 +35,7 @@ def clean(n):
     return re.sub(r"\s+(in |of |at |- )?(downtown )?(santa monica|mar vista|los angeles)(,? ca(lifornia)?)?$", "", n, flags=re.I).strip(" -,") or n
 
 # Health providers, therapists and trainers often trade under a person's name or from home.
-PRIVATE = re.compile(r"\b(dr|m\.?d|dds|dmd|phd|physicians?|doctors?|surg\w*|clinic\w*|recovery|rehab\w*|therap\w*|psych\w*|dent\w*|orthodon\w*|counsel\w*|brain|outpatient|specialt\w+|personal train\w*|trainer|realtor|attorney|esq|tutor\w*|massage|acupunct\w*|chiropract\w*|residence)\b", re.I)
+PRIVATE = re.compile(r"\b(dr|m\.?d|dds|dmd|phd|physicians?|doctors?|surg\w*|clinic\w*|recovery|rehab\w*|\w*therap\w*|hypno\w*|counsell?\w*|psych\w*|dent\w*|orthodon\w*|counsel\w*|brain|outpatient|specialt\w+|personal train\w*|trainer|realtor|attorney|esq|tutor\w*|massage|acupunct\w*|chiropract\w*|residence)\b", re.I)
 # Private homes listed as sights, and listings placed in the wrong city.
 BLOCK = re.compile(r"^(rodeo drive.*|.*\b(house|residence|home))$", re.I)
 def blocked(n, c): return n.lower().startswith("rodeo drive") or c == "historic_site" and bool(BLOCK.match(n))
@@ -80,7 +80,7 @@ def main():
         if not 2 <= len(n) <= 34: cnt["name unusable"] += 1; continue
         p = np.array([r["g"].x, r["g"].y]); k = re.sub(r"[^a-z0-9]", "", n.lower())
         if any(np.hypot(*(p - q)) < 90 for q in seen[k]): cnt["duplicate"] += 1; continue
-        ad = (r["addresses"] or [{}])[0].get("freeform") or ""; sk = street_of(ad); best = None
+        ad = re.sub(r"\b(Ave|St|Blvd|Dr|Rd|Pl)\.? \1\b", r"\1", (r["addresses"] or [{}])[0].get("freeform") or ""); sk = street_of(ad); best = None
         for i in BT.query(Point(p).buffer(18), predicate="intersects"):
             if house[i]: continue
             d0 = Point(p).distance(G[i])

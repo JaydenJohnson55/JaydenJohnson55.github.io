@@ -12,6 +12,7 @@
 | City of Santa Monica GIS, gis.santamonica.gov | retrieved 2026-12-26 | Tree positions and species, signal poles, parking meters. Bike network and city limits as checks only. | Public city data. The server states no licence terms. | Surveyed by the city |
 | LA County Countywide Statistical Areas, public.gis.lacounty.gov | retrieved December 2026 | Outlines and names of neighborhoods outside Santa Monica | Public county data | Official |
 | City of Santa Monica street list | retrieved December 2026 | Speed limits, block numbers, street name check | Public city data | Official |
+| City of Los Angeles, maps.lacity.org | retrieved 31 December 2026 | Block numbers, stop signs with direction, regulatory signs, signalled junctions, street name check | Public city data | Official |
 | National Weather Service, KSMO and KLAX | live | Sky, wind, fog, rain, temperature now and over the last day | Public domain | Measured |
 | National Weather Service forecast, grid LOX 146,45 | live | The same for coming hours | Public domain | Forecast |
 | National Weather Service, KCQT and grid LOX 153,44 | live | The same for USC and South Central | Public domain | Measured and forecast |
@@ -37,4 +38,4 @@ The Los Angeles County address layer in Overture is marked proprietary, so it wa
 
 ## Not used
 
-The city's open data portal refuses automated visits, so its public GIS server was used instead. LA City servers (street signs, speed limits, centerlines) could not be reached from the build machine.
+The city's open data portal refuses automated visits, so its public GIS server was used instead. The Los Angeles bikeway, crosswalk and red curb layers are available on the same server and are not used yet.

@@ -83,7 +83,6 @@ def main():
         for q in json.loads((RAW / "la_stops.json").read_text())["features"]:
             x, y, a_ = q["geometry"]["x"], q["geometry"]["y"], q["attributes"]
             if not on(x, y) or a_["FACE_DIREC"] is None or a_["SIGN_TYPE"] != 1: continue
-            if M is not None and len(M.query(shapely.Point(x, y).buffer(16), predicate="intersects")): kinds["stop already mapped"] += 1; continue
             b = np.radians(a_["FACE_DIREC"]); stops.append([round(x - E0, 1), round(N0 - y, 1), round(float(np.sin(b)), 2), round(float(-np.cos(b)), 2)])
         speed = [r for r in real if r[4] == "speed"]; S_ = shapely.STRtree([shapely.Point(r[0], r[1]) for r in speed]); sm = st["sm"]
         out = [o for o in out if not sm.is_empty and sm.contains(shapely.Point(o[0] + E0, N0 - o[1]))]          # invented positions stay only where the city has none to give

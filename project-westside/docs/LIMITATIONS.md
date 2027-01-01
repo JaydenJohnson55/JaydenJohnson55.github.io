@@ -14,9 +14,9 @@ Street centerlines, building footprints, ground height, tree positions and about
 - About 34,000 Santa Monica trees have a surveyed species, drawn as one of seven general shapes. All others, including Mar Vista's, are drawn as broadleaf or palm by their lidar outline.
 - Lifeguard towers, except Tower 26, and most promenade furniture are placed by eye.
 - Neighborhood outlines are LA County statistical areas, which differ from everyday usage. USC, for example, sits partly in the area the county calls Exposition Park.
-- Typed addresses outside Santa Monica are worked out from known business addresses: typically 13 m off, and about 40 m off on quiet streets. Some streets have too little data and are left out.
+- A typed address lands on the right block and side, using block numbers from both cities. The spot within the block is estimated from the number.
 - The E Line runs every 4 minutes instead of 8 to 10, and the trains' look is invented. Between Expo/Sepulveda and Expo/Western the ride skips the stations that are not built yet. Below-ground track near USC has no tunnel around it.
-- Speed limit signs outside Santa Monica follow OpenStreetMap, which was out of date for 555 of 1,939 street pieces where Santa Monica's list could check it. The City of Los Angeles sign list has not been used yet.
+- The City of Los Angeles sign inventory is a few metres loose and does not say which way most signs face. Signs that fall in the road are moved to the nearest kerb. Signals are listed per junction, so pole positions are estimated.
 
 ## Aerial photos
 The photos are from May 2022 at 60 cm per pixel, so newer buildings and paint are missing, and street-level views stay drawn rather than photographed. Google Maps uses newer and sharper pictures that nobody else may reuse. Parked cars and shadows in the photos are part of the picture. Tall roofs lean slightly, because the plane saw them at an angle.
