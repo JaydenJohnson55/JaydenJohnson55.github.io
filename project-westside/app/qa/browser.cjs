@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), fs = require('fs'), URL_ = process.a
   const t = async (n, f) => { try { const v = await f(); R.push([n, v !== false, v === true || v === undefined ? '' : String(v)]); } catch (e) { R.push([n, false, String(e.message).split('\n')[0].slice(0, 160)]); } const r = R[R.length - 1]; console.log(r[1] ? 'pass' : 'FAIL', r[0], r[2] ? `(${r[2]})` : ''); };
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(25000); watch(p); const ready = () => p.waitForFunction(() => window.__ws?.ready, null, { timeout: 40000 }), ev = f => p.evaluate(f);
   await p.goto(URL_ + '?gfx=low&life=0.3');
-  await t('start screen lists eleven places', async () => await p.locator('#spots button').count() === 11);
+  await t('start screen lists thirteen places', async () => await p.locator('#spots button').count() === 13);
   await t('interactable within 20 s', async () => { await ready(); const s = await ev(() => __ws.startSeconds); if (s > 20) throw new Error(s + ' s'); return s.toFixed(1) + ' s (software rendering)'; });
   await t('starting at a place opens the controls', async () => { await p.locator('#spots button').first().click(); return await p.locator('#hud').isVisible() && !await p.locator('#start').isVisible(); });
   await t('riding forward moves the player', async () => { const a = await ev(() => __ws.me.distance); await p.keyboard.down('KeyW'); await p.waitForFunction(a => __ws.me.distance > a + 3, a); await p.keyboard.up('KeyW'); });

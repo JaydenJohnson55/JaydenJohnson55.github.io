@@ -93,4 +93,11 @@ export const HERO_AT: [number, number][] = [
   [19442.49, -674.24], // usvBohnett
   [19418.9, -775.72], // usvCowlings
   [19407.56, -821.08], // usvIlium
+  [21955.05, 1364.0], // sclDunbar
+  [22254.31, -148.42], // sclLincoln
+  [21920.51, 220.47], // sclYmca
+  [22036.28, -222.58], // sclBaptist
+  [20185.63, -1109.84], // sclVincent
+  [22445.36, 1018.95], // sclJefferson
+  [22018.39, 1835.2], // sclVernonLib
 ];

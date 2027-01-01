@@ -14,7 +14,9 @@ export const REGIONS: Region[] = [
     { n: 'USC', d: 'On foot in Alumni Park, by Bovard and Doheny Library', x: 19410, z: -190, yaw: 1.2, walk: true },
     { n: 'Exposition Park', d: 'On foot in the Rose Garden, facing the Natural History Museum', x: 19165, z: 190, yaw: 1.55, walk: true },
     { n: 'The Coliseum', d: 'On foot at the arches, above the field', x: 19262, z: 533, yaw: 1.57, walk: true },
-    { n: 'Central Avenue', d: 'By the Jazz Park in Historic South Central', x: 21985, z: 1405, yaw: -.8, walk: true } ] },
+    { n: 'Central Avenue', d: 'Across from the Dunbar Hotel', x: 21996, z: 1364, yaw: 1.57, walk: true },
+    { n: 'Vernon and Central', d: 'Markets and shops, by the Vernon Library', x: 21990, z: 1795, yaw: 2.2, walk: true },
+    { n: 'West Adams', d: 'Adams Boulevard at Hoover, by St. Vincent de Paul', x: 20130, z: -1040, yaw: -.8, walk: true } ] },
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x >= r.box[0] && x < r.box[2] && z >= r.box[1] && z < r.box[3]);
 export interface Go { area: string; x?: number; z?: number; yaw?: number; mode?: string; ride?: number; note?: string }

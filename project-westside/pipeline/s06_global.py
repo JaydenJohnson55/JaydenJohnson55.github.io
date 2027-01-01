@@ -139,7 +139,7 @@ def places(st, F):
     for t in ("land_use", "infrastructure"):
         for r in load(t, ["names", "class"]):
             n = name(r)
-            if n and a.intersects(r["g"]) and r["class"] in ("park", "pier", "school", "college", "university", "beach", "playground", "dog_park", "golf_course", "bridge", "fountain", "artwork", "plaza", "stadium", "theme_park", "cemetery", "railway_station", "subway_station", "transit_station", "station", "airport", "municipal_airport", "marketplace") and (n.lower(), r["class"]) not in seen:
+            if n and a.intersects(r["g"]) and r["class"] in ("park", "pier", "school", "college", "university", "beach", "playground", "dog_park", "golf_course", "bridge", "fountain", "artwork", "bus_stop", "plaza", "stadium", "theme_park", "cemetery", "railway_station", "subway_station", "transit_station", "station", "airport", "municipal_airport", "marketplace") and (n.lower(), r["class"]) not in seen:
                 seen.add((n.lower(), r["class"])); p = r["g"].representative_point(); x, z = loc(p.x, p.y); out.append([n, r["class"].replace("_", " "), round(x), round(z), 1])
     print(len(out), "places"); dump("places.json.gz", out)
 
