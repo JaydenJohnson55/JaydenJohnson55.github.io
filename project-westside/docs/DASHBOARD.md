@@ -32,7 +32,7 @@ Agent usage: 06 used about 252,000 tokens in 20 minutes. 05, 06b and 08b used ab
 | USC and South Central: walk every legal walking segment | 36,247 of 36,275 | 2,206 km, 0 falls through the ground |
 | USC and South Central: drive every legal car segment in every legal direction | 31,929 of 32,148 | 1,544 km from standing starts |
 | USC and South Central: long drives, both directions | 15 of 20 | Failures: Jefferson and Figueroa to Slauson; Vermont and Vernon to Washington and Grand; Vermont and Vernon to Washington and Grand (return); Avalon and Slauson to University Park; Avalon and Slauson to University Park (return) |
-| Unit and world tests | 127 of 127 | `npm test` |
+| Unit and world tests | 139 of 139 | `npm test` |
 
 The repeat run after the stairs were rebuilt gave the same counts as the run before it. Car segments count as passed here on the first pass only. With one retry, 80,067 of 80,623 pass across both areas. Most failed long drives near USC stop at two places: a 110 ramp at the edge of a bridge, and Adams at Flower. Sidewalk and crosswalk checks were last run on 2026-12-26 for Santa Monica only, and are not repeated here.
 

@@ -15,7 +15,7 @@ Street centerlines, building footprints, ground height, tree positions and about
 - Lifeguard towers, except Tower 26, and most promenade furniture are placed by eye.
 - Neighborhood outlines are LA County statistical areas, which differ from everyday usage. USC, for example, sits partly in the area the county calls Exposition Park.
 - A typed address lands on the right block and side, using block numbers from both cities. The spot within the block is estimated from the number.
-- The E Line runs every 4 minutes instead of 8 to 10, and the trains' look is invented. Between Expo/Sepulveda and Expo/Western the ride skips the stations that are not built yet. Below-ground track near USC has no tunnel around it.
+- The E Line runs every 4 minutes instead of 8 to 10, and the trains' look is invented. Platforms follow the real tracks, but their size, canopies, stairs and ramps are this project's own design. At Western, Vermont, Expo Park/USC and Sepulveda the stop was moved 12 to 52 m along the track so no platform stands in a street or crossing. Nobody waits on the platforms yet, and crossings have no gates or flashing lights. Between Expo/Sepulveda and Expo/Western the ride skips the stations that are not built yet. Below-ground track near USC has no tunnel around it.
 - The City of Los Angeles sign inventory is a few metres loose and does not say which way most signs face. Signs that fall in the road are moved to the nearest kerb. Signals are listed per junction, so pole positions are estimated.
 
 ## Aerial photos
