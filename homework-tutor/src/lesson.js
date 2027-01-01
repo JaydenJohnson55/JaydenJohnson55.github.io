@@ -189,6 +189,7 @@ function showCard() {
       b.onclick = () => {
         const right = i === s.correct;
         b.classList.add(right ? 'right' : 'wrong');
+        if (!/^[✓✗]/.test(b.textContent)) b.prepend(right ? '✓ ' : '✗ ');
         verdict.textContent = right ? `Yes. ${s.why}` : 'Not quite. Have another look and try again.';
       };
       quiz.insertBefore(b, verdict);

@@ -1,14 +1,13 @@
 // The drawing layer on the shared page. It holds the tutor's marks and the
 // student's pen, and sends nothing anywhere. All positions are screen pixels.
-import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
+import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
 
 (() => {
   if (globalThis.__tutorBoard) return;
   globalThis.__tutorBoard = true;
 
   const NS = 'http://www.w3.org/2000/svg';
-  const COLORS = ['#d1341f', '#1a5fd0', '#0c7a43'];
-  const PEN = '#6a3fc4';
+  const markers = () => MARKERS[look.vision] ?? MARKERS.standard;
   const host = document.createElement('div');
   host.dataset.tutorBoard = '';
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none';
@@ -25,11 +24,11 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
     @keyframes draw{to{stroke-dashoffset:0}}
     @keyframes pop{from{opacity:0}}
     @media (prefers-reduced-motion:reduce){.draw,.pop{animation:none;stroke-dashoffset:0}}
-    #pet{all:unset;position:absolute;pointer-events:auto;cursor:grab;touch-action:none;filter:drop-shadow(0 3px 6px #0005);user-select:none}
-    #pet:active{cursor:grabbing} #pet:focus-visible{outline:3px solid #1a5fd0;outline-offset:4px;border-radius:20px}
-    #says{position:absolute;max-width:260px;padding:9px 13px;border-radius:14px;background:#fff;color:#1d2433;font:15px/1.4 system-ui,sans-serif;box-shadow:0 3px 14px #0004;overflow-wrap:anywhere}
+    #pet{all:unset;position:absolute;pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
+    #pet:active{cursor:grabbing} #pet:focus-visible{outline:3px solid #1a5fd0;outline-offset:2px}
+    #says{position:absolute;max-width:260px;padding:8px 12px;margin:3px;background:#fff;color:#171a17;font:15px/1.4 system-ui,sans-serif;box-shadow:0 -3px 0 #171a17,0 3px 0 #171a17,-3px 0 0 #171a17,3px 0 0 #171a17;overflow-wrap:anywhere}
     #says:empty{display:none}
-    ${BUDDY_CSS}
+    #pet canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
   </style>`;
   const svg = document.createElementNS(NS, 'svg');
   root.append(svg);
@@ -41,7 +40,10 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
   const says = document.createElement('div');
   says.id = 'says';
   let spot = { x: 0.94, y: 0.86 }; // its middle, as a share of the window
+  let home = spot; // where the student last put it
   let petSize = SIZES.medium;
+  let grab = null;
+  let dragged = false;
 
   function place() {
     const keep = (v, max) => Math.max(petSize / 2 + 4, Math.min(max - petSize / 2 - 4, v));
@@ -51,22 +53,59 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
     says.style.cssText = (x > innerWidth / 2 ? `right:${innerWidth - x + petSize / 2 + 10}px;` : `left:${x + petSize / 2 + 10}px;`) +
       (y > innerHeight / 2 ? `bottom:${innerHeight - y - petSize / 3}px` : `top:${y - petSize / 3}px`);
   }
-  function buddy(m) {
-    if (m.look || !pet.isConnected) {
-      const look = { ...DEFAULTS, ...m.look };
-      petSize = SIZES[look.size] ?? SIZES.medium;
-      drawBuddy(pet, look);
-      pet.setAttribute('aria-label', `${look.name}, your tutor. Click to talk, or use the arrow keys to move.`);
-      if (!pet.isConnected) root.append(says, pet);
+  let look = DEFAULTS;
+  let state = 'idle';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const face = document.createElement('canvas');
+  pet.append(face);
+
+  // Walking: now and then it strolls near where the student left it, and
+  // stops whenever it's being used or the page is being looked at.
+  let beat = 0;
+  let walkTo = null;
+  let restUntil = 0;
+  let hovered = false;
+  function live() {
+    if (!pet.isConnected) return;
+    beat++;
+    const now = Date.now();
+    const free = look.moves && !calm.matches && state === 'idle' && !grab && !hovered && root.activeElement !== pet && !document.hidden;
+    let walking = 0;
+    if (!free) walkTo = null;
+    else if (now > restUntil) {
+      if (walkTo === null) walkTo = Math.max(0.04, Math.min(0.96, home.x + (Math.random() - 0.5) * 0.4));
+      const gap = walkTo * innerWidth - spot.x * innerWidth;
+      if (Math.abs(gap) < 6) {
+        walkTo = null;
+        restUntil = now + 5000 + Math.random() * 9000;
+      } else {
+        walking = Math.sign(gap);
+        spot = { ...spot, x: spot.x + (walking * 5) / innerWidth };
+        place();
+      }
     }
-    if (m.spot && Number.isFinite(m.spot.x) && Number.isFinite(m.spot.y)) spot = m.spot;
-    if (m.state) pet.dataset.state = m.state;
+    if (beat % 2 === 0 || walking || state === 'talking') paintPet(face, look, { state, beat: calm.matches ? 1 : beat, walking });
+    setTimeout(live, 130);
+  }
+
+  function buddy(m) {
+    if (m.look) look = { ...DEFAULTS, ...m.look };
+    petSize = SIZES[look.size] ?? SIZES.medium;
+    pet.setAttribute('aria-label', `${look.name}, your tutor. Click to talk, or use the arrow keys to move.`);
+    if (m.spot && Number.isFinite(m.spot.x) && Number.isFinite(m.spot.y)) spot = home = m.spot;
+    if (m.state) state = m.state;
     if (m.says !== undefined) says.textContent = m.says;
+    if (!pet.isConnected) {
+      root.append(says, pet);
+      restUntil = Date.now() + 4000;
+      live();
+    }
     place();
+    paintPet(face, look, { state, beat });
   }
   const tell = (m) => { try { chrome.runtime.sendMessage(m).catch(() => {}); } catch { /* the extension was reloaded */ } };
-  let grab = null;
-  let dragged = false;
+  pet.addEventListener('pointerenter', () => { hovered = true; });
+  pet.addEventListener('pointerleave', () => { hovered = false; });
   pet.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     pet.setPointerCapture(e.pointerId);
@@ -82,7 +121,7 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
     place();
   });
   const drop = () => {
-    if (grab && dragged) tell({ type: 'buddy-moved', ...spot });
+    if (grab && dragged) { home = spot; tell({ type: 'buddy-moved', ...spot }); }
     grab = null;
   };
   pet.addEventListener('pointerup', drop);
@@ -94,6 +133,7 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
     e.preventDefault();
     e.stopPropagation();
     spot = { x: Math.max(0, Math.min(1, spot.x + move[0] * 0.03)), y: Math.max(0, Math.min(1, spot.y + move[1] * 0.03)) };
+    home = spot;
     place();
     tell({ type: 'buddy-moved', ...spot });
   });
@@ -174,7 +214,7 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
       }
       parent = el('g', { 'clip-path': `url(#${clipId})` }, made.g);
     }
-    for (const s of shapes) addShape(s.type === 'path' ? parent : made.g, s, COLORS[made.n % COLORS.length]);
+    for (const s of shapes) addShape(s.type === 'path' ? parent : made.g, s, markers().tutor[made.n % 3]);
   }
 
   // The student's pen.
@@ -186,7 +226,7 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
     svg.classList.remove('pen'); // so the anchor is the page, not this layer
     const made = group(`pen-${++penCount}`, e.clientX, e.clientY);
     svg.classList.add('pen');
-    penStroke = { points: [[e.clientX, e.clientY]], path: el('path', { class: 'line', stroke: PEN }, made.g) };
+    penStroke = { points: [[e.clientX, e.clientY]], path: el('path', { class: 'line', stroke: markers().pen }, made.g) };
   });
   svg.addEventListener('pointermove', (e) => {
     if (!penStroke) return;
@@ -206,6 +246,7 @@ import { BUDDY_CSS, drawBuddy, DEFAULTS, SIZES } from './look.js';
       for (const { g } of groups.values()) g.remove();
       groups.clear();
     }
+    if (m.type === 'size') restUntil = Math.max(restUntil, Date.now() + 900); // stand still for the picture
     reply({ width: innerWidth, height: innerHeight, marks: groups.size, covered: covered() });
   });
 })();

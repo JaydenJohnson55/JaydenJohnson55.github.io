@@ -66,6 +66,7 @@ export function pageChanged(a, b, minPixels = 80) {
   if (a.width !== b.width || a.height !== b.height) return true;
   let n = 0;
   for (let i = 0; i < a.data.length; i += 4) {
+    if (!a.data[i + 3] || !b.data[i + 3]) continue; // covered by the pet
     if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 90 && ++n >= minPixels) return true;
   }
   return false;

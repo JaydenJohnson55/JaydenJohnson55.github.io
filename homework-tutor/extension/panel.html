@@ -4,39 +4,47 @@
 <title>Tutti</title>
 <link rel="stylesheet" href="panel.css">
 <header>
-  <p id="state" role="status">Mic off</p>
+  <div class="lcd">
+    <canvas id="pet" aria-hidden="true"></canvas>
+    <div>
+      <p id="name">Tutti</p>
+      <p id="state" role="status">Mic off</p>
+      <p id="share"></p>
+    </div>
+  </div>
   <nav>
-    <button id="notebook" class="quiet">Notebook</button>
-    <button id="lessons" class="quiet">Lessons</button>
-    <button id="settings" class="quiet">Settings</button>
+    <button id="lessons">Lessons</button>
+    <button id="notebook">Notebook</button>
+    <button id="settings">Settings</button>
   </nav>
+  <div class="pick">
+    <label class="level">Mode
+      <select id="mode">
+        <option value="work">Work with me</option>
+        <option value="study">Study with me</option>
+        <option value="test">Practice test</option>
+        <option value="exam">Exam prep (timed)</option>
+        <option value="answer">Just answer</option>
+      </select>
+    </label>
+    <label class="level">Level
+      <select id="level">
+        <option value="school">Middle or high school</option>
+        <option value="college">College</option>
+        <option value="grad">Grad and beyond</option>
+      </select>
+    </label>
+  </div>
+  <div id="exam" hidden>
+    <label>Minutes <input id="minutes" type="number" min="1" max="240" value="30"></label>
+    <button id="exam-go">Start</button>
+    <strong id="clock" role="timer"></strong>
+  </div>
 </header>
-<p id="share"></p>
-<label class="level">Mode
-  <select id="mode">
-    <option value="work">Work with me</option>
-    <option value="study">Study with me</option>
-    <option value="test">Practice test</option>
-    <option value="exam">Exam prep (timed)</option>
-    <option value="answer">Just answer</option>
-  </select>
-</label>
-<label class="level">Level
-  <select id="level">
-    <option value="school">Middle or high school</option>
-    <option value="college">College</option>
-    <option value="grad">Grad, med school, PhD or pro</option>
-  </select>
-</label>
-<div id="exam" class="level" hidden>
-  <label>Minutes <input id="minutes" type="number" min="1" max="240" value="30"></label>
-  <button id="exam-go">Start</button>
-  <strong id="clock" role="timer"></strong>
-</div>
 <main id="log" aria-live="polite">
   <section id="welcome">
     <h1>What are we working on?</h1>
-    <p>Press Talk and tell me, or type it below. I can see the page you share and write on it with you.</p>
+    <p>Press Talk and tell me, or type below. I can see the page you share and write on it with you.</p>
     <button data-say="I'm stuck on the problem on my page. Can we work through it together?">I'm stuck on this problem</button>
     <button data-say="Can you teach me how to graph the problem on my page, one step at a time?">Teach me this graph</button>
     <button data-say="My code on this page isn't working. Can you help me find out why?">My code isn't working</button>
@@ -47,15 +55,15 @@
   <div class="tools">
     <button id="pen" aria-pressed="false">My pen</button>
     <button id="clear">Erase</button>
-    <button id="check">Check my work</button>
     <button id="watch" aria-pressed="false">Watch me</button>
-    <button id="professor">Ask my professor</button>
-    <label class="hard"><input type="checkbox" id="hard"> Hard problem</label>
+    <button id="check">Check my work</button>
+    <button id="professor">Ask professor</button>
+    <label class="hard"><input type="checkbox" id="hard"> Hard one</label>
   </div>
   <p id="heard" aria-hidden="true"></p>
   <form id="form">
-    <textarea id="text" rows="2" maxlength="4000" aria-label="Message the tutor" placeholder="Or type here"></textarea>
-    <button class="quiet">Send</button>
+    <textarea id="text" rows="1" maxlength="4000" aria-label="Message Tutti" placeholder="Type here"></textarea>
+    <button>Send</button>
   </form>
   <button id="talk">Talk</button>
   <div class="foot">

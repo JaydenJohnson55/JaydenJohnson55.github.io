@@ -22,7 +22,10 @@ test('marks snap to the nearest grid line, or stay put', () => {
 
 test('a blinking cursor is not a page change, a line of work is', () => {
   const page = () => ({ width: 100, height: 100, data: new Uint8ClampedArray(40000).fill(255) });
-  const ink = (p, w, h) => { for (let y = 0; y < h; y++) p.data.fill(0, 4 * y * 100, 4 * (y * 100 + w)); return p; };
+  const ink = (p, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.data.fill(0, 4 * (y * 100 + x), 4 * (y * 100 + x) + 3); return p; };
   assert.equal(pageChanged(page(), ink(page(), 2, 18)), false);
   assert.equal(pageChanged(page(), ink(page(), 20, 18)), true);
+  const covered = page();
+  covered.data.fill(0); // where the pet stands
+  assert.equal(pageChanged(covered, ink(page(), 20, 18)), false);
 });

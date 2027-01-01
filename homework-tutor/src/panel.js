@@ -1,6 +1,6 @@
 // The tutor's side panel: runs the session and ties voice, page and AI together.
 import { mountModel } from './model.js';
-import { applyLook } from './look.js';
+import { applyLook, paintPet } from './look.js';
 import { LANGUAGES, setLanguage, createListener, createSpeaker, sentenceSplitter } from './voice.js';
 import { createTools } from './tools.js';
 import { createTutor, explainError, QUIET } from './tutor.js';
@@ -414,4 +414,17 @@ async function talkThrough() {
   say(`Teach me about this by talking it through with me: ${talk}`);
 }
 talkThrough();
-applyLook().then((look) => { $('welcome').querySelector('h1').textContent = `Hi, I'm ${look.name}. What are we working on?`; });
+
+// The pet in the little screen at the top.
+let style = null;
+let beat = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawPet() {
+  if (style) paintPet($('pet'), style, { state: document.body.dataset.state, beat });
+}
+applyLook((now) => {
+  style = now;
+  $('name').textContent = style.name;
+  drawPet();
+});
+setInterval(() => { if (!calm) beat++; drawPet(); }, 180);

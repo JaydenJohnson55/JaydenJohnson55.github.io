@@ -1,5 +1,5 @@
 import { LANGUAGES } from './voice.js';
-import { applyLook, BUDDY_CSS, drawBuddy, CHARACTERS, DEFAULTS } from './look.js';
+import { applyLook, CHARACTERS, DEFAULTS, paintPet } from './look.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,31 +33,39 @@ $('mic').onclick = async () => {
 
 // ---------- looks ----------
 applyLook().then((look) => {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(BUDDY_CSS);
-  document.adoptedStyleSheets = [sheet];
   const save = () => chrome.storage.local.set({ look });
-  const draw = () => {
-    $('characters').replaceChildren(...CHARACTERS.map((character) => {
-      const b = document.createElement('button');
-      drawBuddy(b, { ...look, character });
-      b.setAttribute('aria-label', character);
-      b.setAttribute('aria-pressed', character === look.character);
-      b.onclick = () => { look.character = character; save(); draw(); };
-      return b;
-    }));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pets = CHARACTERS.map((character) => {
+    const b = document.createElement('button');
+    b.className = 'pet';
+    const c = document.createElement('canvas');
+    b.append(c, character);
+    b.onclick = () => { look.character = character; save(); draw(0); };
+    return { b, c, character };
+  });
+  $('characters').append(...pets.map((p) => p.b));
+  const draw = (beat) => {
+    for (const { b, c, character } of pets) {
+      const on = character === look.character;
+      b.setAttribute('aria-pressed', on);
+      paintPet(c, { ...look, character }, { beat, walking: on && look.moves && !calm ? 1 : 0 });
+    }
   };
-  for (const id of ['name', 'color', 'size', 'theme']) {
+  for (const id of ['name', 'color', 'size', 'theme', 'vision']) {
     $(id).value = look[id];
-    $(id).oninput = () => { look[id] = $(id).value.trim() || DEFAULTS[id]; save(); draw(); };
+    $(id).oninput = () => { look[id] = $(id).value.trim() || DEFAULTS[id]; save(); draw(0); };
   }
-  $('readable').checked = look.readable;
-  $('readable').onchange = () => { look.readable = $('readable').checked; save(); };
+  for (const id of ['readable', 'moves']) {
+    $(id).checked = look[id];
+    $(id).onchange = () => { look[id] = $(id).checked; save(); };
+  }
   for (const b of document.querySelectorAll('[data-color]')) {
     b.style.background = b.dataset.color;
-    b.onclick = () => { look.color = $('color').value = b.dataset.color; save(); draw(); };
+    b.onclick = () => { look.color = $('color').value = b.dataset.color; save(); draw(0); };
   }
-  draw();
+  let beat = 0;
+  draw(0);
+  if (!calm) setInterval(() => draw(++beat), 180);
 });
 
 chrome.storage.local.get('everyPage').then(({ everyPage }) => { $('every').checked = Boolean(everyPage); });

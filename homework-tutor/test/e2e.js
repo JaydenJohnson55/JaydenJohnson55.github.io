@@ -298,6 +298,20 @@ try {
     assert.ok(!(await panel.evaluate(() => window.spoken)).some((s) => s.includes('Dear')));
   });
 
+  await check('the pet walks by itself, and stands still while watched or used', async () => {
+    await page.mouse.move(10, 10);
+    const tab = () => worker.evaluate(async () => (await chrome.storage.session.get('shared')).shared.tabId);
+    const where = async () => worker.evaluate(async (id) => (await chrome.tabs.sendMessage(id, { type: 'where' })).covered[0].x, await tab());
+    const first = await where();
+    let moved = false;
+    for (let i = 0; i < 60 && !moved; i++) { await page.waitForTimeout(400); moved = Math.abs((await where()) - first) > 20; }
+    assert.ok(moved);
+    await worker.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'buddy', state: 'idle', look: { moves: false }, spot: { x: 0.94, y: 0.86 } }), await tab());
+    const still = await where();
+    await page.waitForTimeout(1500);
+    assert.equal(await where(), still);
+  });
+
   await check('the buddy can be dragged, clicked and restyled', async () => {
     await page.evaluate(() => scrollTo(0, 0));
     const spot = () => worker.evaluate(async () => (await chrome.storage.local.get('spot')).spot);
@@ -315,7 +329,9 @@ try {
     const o = await made;
     o.on('pageerror', (e) => errors.push(e.message));
     o.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    await o.click('#characters [aria-label="cat"]');
+    await o.click('#characters button:has-text("axolotl")');
+    await o.uncheck('#moves');
+    await o.selectOption('#vision', 'safe');
     await o.click('[data-color="#f2a7c3"]');
     await o.selectOption('#theme', 'dark');
     await panel.waitForSelector('html[data-theme="dark"]');

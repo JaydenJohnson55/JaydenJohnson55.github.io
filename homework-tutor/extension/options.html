@@ -6,27 +6,30 @@
 <link rel="stylesheet" href="panel.css">
 <body class="settings">
 <h1>Tutti settings</h1>
-<h2>Your buddy</h2>
+<h2>Your pet</h2>
 <div id="characters" class="characters"></div>
 <div class="bar">
   <label>Name <input id="name" maxlength="20"></label>
-  <label>Size <select id="size"><option>small</option><option>medium</option><option>large</option></select></label>
-  <label>Theme <select id="theme"><option value="auto">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-</div>
-<div class="bar">
+  <label>Size <select id="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
   <label>Color <input id="color" type="color"></label>
-  <button class="swatch" data-color="#6a3fc4" aria-label="Violet"></button>
+  <button class="swatch" data-color="#e8833a" aria-label="Orange"></button>
   <button class="swatch" data-color="#f2a7c3" aria-label="Pink"></button>
-  <button class="swatch" data-color="#9ccfb4" aria-label="Sage"></button>
-  <button class="swatch" data-color="#2f6fed" aria-label="Blue"></button>
-  <button class="swatch" data-color="#f0b429" aria-label="Gold"></button>
-  <button class="swatch" data-color="#2b2f3a" aria-label="Charcoal"></button>
+  <button class="swatch" data-color="#7fbf8e" aria-label="Green"></button>
+  <button class="swatch" data-color="#4f9bd9" aria-label="Blue"></button>
+  <button class="swatch" data-color="#f0c23c" aria-label="Yellow"></button>
+  <button class="swatch" data-color="#a9afb5" aria-label="Grey"></button>
 </div>
-<label><input type="checkbox" id="every"> Keep my buddy on every page</label>
-<p>This lets the tutor see whichever page is in front when you talk to it. Leave it off to share one page at a time.</p>
+<label><input type="checkbox" id="moves"> Let my pet walk around</label>
+<label><input type="checkbox" id="every"> Keep my pet on every page</label>
+<p class="hint">On every page, Tutti can see whichever page is in front when you talk. Leave it off to share one page at a time.</p>
+<h2>Display</h2>
+<div class="bar">
+  <label>Theme <select id="theme"><option value="auto">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Colors <select id="vision"><option value="standard">Standard</option><option value="safe">Colorblind-friendly</option></select></label>
+</div>
+<label><input type="checkbox" id="readable"> Easier-to-read text (larger, with more space)</label>
 <h2>Learning</h2>
 <div class="bar"><label>Tutti speaks <select id="language"></select></label></div>
-<label><input type="checkbox" id="readable"> Easier-to-read text (larger, with more space)</label>
 <label><input type="checkbox" id="school"> School mode: hints and teaching only, no final answers</label>
 <h2>Your AI key</h2>
 <p>The tutor runs on Claude. Create a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com</a> and paste it here. Anthropic bills that account for what you use, so set a spending limit there first.</p>
