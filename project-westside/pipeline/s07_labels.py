@@ -67,7 +67,7 @@ def main():
 
     seen = defaultdict(list); put = defaultdict(list); cnt = Counter()
     # Chains that no longer have any stores, still present in the listings.
-    GONE = re.compile(r"shophouse|barneys new york|three twins|\bivivva\b|^the body shop|^fred segal", re.I)
+    GONE = re.compile(r"shophouse|barneys new york|three twins|^sung ha jung$|\bivivva\b|^the body shop|^fred segal", re.I)
     UP = re.compile(r"(?:\bste\.?|\bsuite|\bunit|#|\bfl\.?|\bfloor)\s*#?\s*(?:[2-9]\d\d|1\d{3}|[2-9](?:nd|rd|th)|ph)\b|\b(?:[2-9](?:nd|rd|th))\s+(?:fl|floor)\b|penthouse", re.I)
     rows = sorted(load("place", ["names", "basic_category", "confidence", "sources", "operating_status", "addresses"]), key=lambda r: -(r["confidence"] or 0))
     for r in rows:

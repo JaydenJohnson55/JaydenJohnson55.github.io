@@ -1,4 +1,5 @@
 /** Landmarks on land: promenade, Palisades Park, Civic Center, beach, and a few eastern markers. */
+import { BOWL } from './bowl';
 import * as THREE from 'three';
 import { Kit, bulbs, face, plate, type V3 } from './kit';
 import type { Model } from './pier';
@@ -103,8 +104,31 @@ export function coliseum(): Model {
   // Peristyle: a tall middle arch with seven lower ones each side, on a gentle curve.
   const arch = (t: number, w: number, h: number) => { const a = t / 118, x = Math.cos(a) * 143, z = Math.sin(a) * 118, ry = Math.PI / 2 - a; for (const s of [-1, 1]) { const lx = Math.cos(ry) * s * w / 2, lz = -Math.sin(ry) * s * w / 2; k.box(1.5, h, 3.2, x + lx, 0, z + lz, tan, ry); k.solid(x + lx, z + lz, .8, h); } k.box(w + 1.5, 2.2, 3.2, x, h, z, tan, ry).box(w + 2, .5, 3.8, x, h + 2.2, z, pale, ry); for (let q = 0; q < 6; q++) { const g = Math.PI * (q + .5) / 6, r = w / 2 - .75; k.box(r * .62, .5, 3, x + Math.cos(ry) * Math.cos(g) * r, h - 1.2 + (Math.sin(g) - 1) * r * .55, z - Math.sin(ry) * Math.cos(g) * r, pale, ry); } };
   arch(0, 11, 17); for (let i = 0; i < 7; i++) for (const s of [-1, 1]) arch(s * (9.5 + i * 6.2), 6.2, 9.5);
-  k.cyl(1.6, .7, 2.2, 143, 20, 0, 0xa98d4f, 12); return { kit: k };
+  k.cyl(1.6, .7, 2.2, 143, 20, 0, 0xa98d4f, 12);
+  // Rows of seats follow the measured slope, with an aisle every few blocks.
+  const at = (r: number, a: number) => { const u = ((a / (Math.PI * 2)) * 24 + 24) % 24, i = Math.floor(u), f = u - i, v = Math.max(0, Math.min(38.99, r * 40 - .5)), j = Math.floor(v), g = v - j, q = (q: number) => BOWL[q % 24][j] * (1 - g) + BOWL[q % 24][j + 1] * g; return q(i) * (1 - f) + q(i + 1) * f - 55.2; };
+  for (let r = .47, row = 0; r < .97; r += .0135, row++) { const N = 84; for (let i = 0; i < N; i++) { if (i % 7 === 0) continue; const a = (i + .5) / N * Math.PI * 2, rise = at(r + .02, a) - at(r - .02, a); if (rise < .35) continue; const x = Math.cos(a) * 147 * r, z = Math.sin(a) * 122 * r, l = Math.hypot(Math.sin(a) * 147, Math.cos(a) * 122) * r * Math.PI * 2 / N * 1.03, ry = Math.atan2(-Math.cos(a) * 122, -Math.sin(a) * 147); k.box(l, .42, .55, x, at(r, a) + .02, z, row % 9 === 8 ? 0xc9c0ac : row < 12 ? 0x7d2b2c : 0x8f3a38, ry); } }
+  // Playing field: 100 by 53 yards with its end zones, lines every five yards.
+  const fx = 12, y = 43 - 55.2 + .07, L = 109.7, W = 48.8, white = 0xe9ece4; for (let i = 0; i <= 20; i++) k.box(.14, .03, W, fx - 45.72 + i * 4.572, y, 0, white); for (const s of [-1, 1]) { k.box(L, .03, .18, fx, y, s * W / 2, white).box(.18, .03, W, fx + s * L / 2, y, 0, white); k.box(9, .02, W - .3, fx + s * 50.3, y - .01, 0, 0x7d2b2c); for (let i = 1; i < 100; i++) if (i % 5) k.box(.1, .03, .6, fx - 45.72 + i * .9144, y, s * 9.5, white); const gx = fx + s * (L / 2 + 1); k.cyl(.12, .14, 3, gx, y, 0, 0xe8c23a).box(.14, .14, 5.6, gx, y + 3, 0, 0xe8c23a); for (const q of [-1, 1]) k.cyl(.07, .07, 7.5, gx, y + 3, q * 2.8, 0xe8c23a, 6); }
+  return { kit: k };
 }
+/** 1931 cinema tower in Westwood Village. Height and place are measured; the shape, colours and plain lettering are this project's own. */
+export function villageTower(y: number): Model {
+  const k = new Kit(4452, y, -5060, 0), w = 0xf1ece0, b = 0x2d5f86, g = 0xc9a24a; k.box(8.5, 24, 8.5, 0, 0, 0, w).box(9.4, .8, 9.4, 0, 23.6, 0, g).box(6.4, 8, 6.4, 0, 24.4, 0, w).box(7.2, .6, 7.2, 0, 32, 0, g);
+  for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) { k.box(.9, 15, .2, i * 2.5, 6, s * 4.3, 0x33424a).box(.2, 15, .9, s * 4.3, 6, i * 2.5, 0x33424a).box(.9, 5, .2, i * 1.8, 25.5, s * 3.25, b).box(.2, 5, .9, s * 3.25, 25.5, i * 1.8, b); } k.cyl(1.2, 2.6, 4, 0, 32.6, 0, b, 8).cyl(.1, .5, 9, 0, 36.6, 0, g, 8);
+  for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) k.panel(6, 1.5, Math.sin(r) * 3.4, 30.9, Math.cos(r) * 3.4, plate([['VILLAGE', .8]], '#ffffff', '#2d5f86'), r); return { kit: k };
+}
+/** Corner canopies of the Village's two cinemas. */
+export function canopy(x: number, z: number, dx: number, dz: number, name: string, y: number): Model {
+  const k = new Kit(x, y, z, face(dx, dz)), W = 9, D = 3, n = 9; for (let i = 0; i < n; i++) { const a = Math.PI * (i + .5) / n, px = Math.cos(a) * W / 2, pz = Math.sin(a) * D; k.box(W / n * 1.9, 1.5, .25, px, 3.3, pz, 0xf0e9d8, Math.atan2(Math.cos(a) * W / 2, Math.sin(a) * D) * .8); } k.box(W * .96, .2, D * 1.4, 0, 3.2, D * .35, 0x2a3b46).box(W * .96, .2, D * 1.4, 0, 4.75, D * .35, 0x2a3b46).panel(6.6, 1.1, 0, 4.05, D + .25, plate([[name, .7]], '#1c2a33', '#f4efe2')).panel(6.6, 1.1, 0, 6.1, .35, plate([[name, .8]], '#f4efe2', '#8c2f2b')); for (let i = -3; i <= 3; i++) k.light(.14, .05, .14, i * 1.1, 3.16, D * .5, 0xffe2b0); return { kit: k };
+}
+/** A fountain that falls inward: a ring of stone, water sliding to the middle. */
+export function inverted(y: number): Model { const k = new Kit(5067, y, -5870, 0); k.ring(7.4, .35, 0, .25, 0, 0x9c958a, 36, Math.PI / 2); for (let i = 0; i < 4; i++) k.cyl(7.1 - i * 1.5, 7.1 - i * 1.5, .06, 0, .34 - i * .08, 0, [0x6f8f98, 0x648790, 0x587c87, 0x3b5a66][i], 30); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 3 + (i * 7 % 10) * .4; k.blob(.35, .16, .3, Math.cos(a) * r, .4, Math.sin(a) * r, 0x7f8a8a); } k.round(0, 0, 7.4, .7); return { kit: k }; }
+/** Meeting-point statues on their plinths. Plain figures of this project's own, not copies of the sculptures. */
+export function bear(y: number): Model { const k = new Kit(4678, y, -5972, 1.2), c = 0x5b4630; k.box(3.6, .9, 2, 0, 0, 0, 0x8c8378).blob(.62, .58, 1.15, 0, 2.0, 0, c).blob(.4, .4, .5, 0, 2.35, 1.25, c).blob(.2, .18, .28, 0, 2.25, 1.7, c); for (const s of [-1, 1]) { k.blob(.11, .13, .08, s * .25, 2.75, 1.2, c); for (const z of [-.75, .75]) k.cyl(.2, .17, 1.1, s * .36, .9, z + (s * z > 0 ? .15 : -.1), c, 7); } k.block(3.6, 2, 0, 0, 2); return { kit: k }; }
+export function trojan(y: number): Model { const k = new Kit(19334, y, -189, 1.1), c = 0x6a5336; k.box(2.6, .5, 2.6, 0, 0, 0, 0xb5ab98).box(1.7, 2, 1.7, 0, .5, 0, 0xc9bfac).cyl(.16, .2, .95, -.17, 2.5, 0, c, 7).cyl(.16, .2, .95, .17, 2.5, .12, c, 7).cyl(.34, .27, .85, 0, 3.4, .05, c, 8).blob(.18, .22, .2, 0, 4.5, .05, c).box(.08, .32, .5, 0, 4.66, 0, c); k.bar([.34, 4.1, .05], [.62, 3.5, .3], .09, c, 6).bar([-.34, 4.1, .05], [-.6, 3.5, .35], .09, c, 6).add(new THREE.CylinderGeometry(.46, .46, .07, 16), 0x7d6540, -.66, 3.5, .45, Math.PI / 2).bar([.64, 3.4, .35], [.9, 4.5, .9], .03, c, 4); k.block(2.6, 2.6, 0, 0, 2.5); return { kit: k }; }
+/** Beds of roses round the fountain lawn. Colours and numbers of bushes are invented. */
+export function roses(y: (x: number, z: number) => number): Model { const k = new Kit(19266, 0, 190, 0), hue = [0xb8323e, 0xd96a7c, 0xe8e0d2, 0xe2b04a, 0xc9506a, 0xe79a86]; for (let i = -9; i <= 9; i++) for (const j of [-38, -29, 29, 38]) { const x = i * 11.5, z = j, g = y(19266 + x, 190 + z); k.box(8.6, .12, 5, x, g, z, 0x5b4a38); for (let q = 0; q < 6; q++) { const bx = x - 3.3 + (q % 3) * 3.3, bz = z - 1.2 + Math.floor(q / 3) * 2.4, h = .55 + (q * 7 + i * 3) % 4 * .08; k.cyl(.55, .7, h, bx, g + .1, bz, 0x40613a, 6).cyl(.3, .6, .22, bx, g + h + .05, bz, hue[(i + 9 + (j > 0 ? 3 : 0) + (q > 2 ? 1 : 0)) % 6], 6); } } return { kit: k }; }
 /** Neighborhood cinema front on Montana Avenue: canopy, lit letter boards and an upright. Shape and colours are this project's own approximation. */
 export function aero(y: number): Model {
   const k = new Kit(-34.17, y, -1709.04, Math.atan2(-.692, -.722)), W = 8.6, D = 2.3, cream = 0xeee6d2, blue = 0x2c4a63;

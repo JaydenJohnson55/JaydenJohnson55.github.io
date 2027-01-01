@@ -87,4 +87,10 @@ export const HERO_AT: [number, number][] = [
   [19242.0, 316.49], // scicenter
   [19861.32, -233.27], // galen
   [19703.6, -484.84], // shrine
+  [19334.98, -745.02], // usvMcCarthy
+  [19302.59, -686.83], // usvCale
+  [19336.21, -655.9], // usvIrani
+  [19442.49, -674.24], // usvBohnett
+  [19418.9, -775.72], // usvCowlings
+  [19407.56, -821.08], // usvIlium
 ];

@@ -139,7 +139,7 @@ def places(st, F):
     for t in ("land_use", "infrastructure"):
         for r in load(t, ["names", "class"]):
             n = name(r)
-            if n and a.intersects(r["g"]) and r["class"] in ("park", "pier", "school", "college", "university", "beach", "playground", "dog_park", "golf_course", "bridge", "plaza", "stadium", "theme_park", "cemetery", "railway_station", "subway_station", "transit_station", "station", "airport", "municipal_airport", "marketplace") and (n.lower(), r["class"]) not in seen:
+            if n and a.intersects(r["g"]) and r["class"] in ("park", "pier", "school", "college", "university", "beach", "playground", "dog_park", "golf_course", "bridge", "fountain", "artwork", "plaza", "stadium", "theme_park", "cemetery", "railway_station", "subway_station", "transit_station", "station", "airport", "municipal_airport", "marketplace") and (n.lower(), r["class"]) not in seen:
                 seen.add((n.lower(), r["class"])); p = r["g"].representative_point(); x, z = loc(p.x, p.y); out.append([n, r["class"].replace("_", " "), round(x), round(z), 1])
     print(len(out), "places"); dump("places.json.gz", out)
 
@@ -177,6 +177,14 @@ def backdrop():
     oc = shapely.contains_xy(st, bx[0] + xs * step + 50, bx[3] - ys * step - 50); a = np.where(oc, -4, a)
     if (WORK / "bowl.npz").exists():      # the distant ground must not show through a sunken field
         z = np.load(WORK / "bowl.npz"); X, Y = bx[0] + xs * step + 50, bx[3] - ys * step - 50; cx, cy = float(z["x0"]) + z["m"].shape[1] / 2, float(z["y1"]) - z["m"].shape[0] / 2; a = np.where(np.hypot(X - cx, Y - cy) < 420, np.minimum(a, 34), a)
+    # Under the detailed map the coarse ground sits below the lowest point nearby, or hills would poke through the streets.
+    fine = np.load(WORK / "lattice.npy"); LX, LY = WINDOW[0], WINDOW[3]; have = tiles_set = set(tiles())
+    for j in range(a.shape[0]):
+        for i in range(a.shape[1]):
+            X, Y = bx[0] + i * step + 50, bx[3] - j * step - 50; ci, cj = int((X - LX) / 4), int((LY - Y) / 4)
+            if (int((X - E0) // TILE), int((N0 - Y) // TILE)) in have or any((int((X + dx - E0) // TILE), int((N0 - Y - dy) // TILE)) in have for dx in (-110, 110) for dy in (-110, 110)):
+                w = fine[max(0, cj - 30):cj + 31, max(0, ci - 30):ci + 31]; w = w[w > -50] if w.size else w
+                if w.size: a[j, i] = min(a[j, i], float(w.min()) - 5)
     raw = np.round(a * 10).astype("<i2").tobytes(); (OUT / "backdrop.bin").write_bytes(gzip.compress(raw, 9, mtime=0)); return dict(x=bx[0] + 50 - E0, z=N0 - bx[3] + 50, step=step, w=int(a.shape[1]), h=int(a.shape[0]))
 
 if __name__ == "__main__":

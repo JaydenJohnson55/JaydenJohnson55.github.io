@@ -156,7 +156,11 @@ def ground(bx):
     if not BOWL.is_empty and BOWL.intersects(big): put(PITCH, cv.get(PITCH, Polygon()).intersection(BOWL)); put(PLAZA, BOWL.intersection(big))      # stadium seats are concrete, not lawn
     for k in (POOL, PLAY, PITCH, PARKING, GRASS, SCRUB, SAND): put(k, cv.get(k, Polygon()))
     homes = [B[i] for i in BT.query(big) if B[i]["sty"] in (0, 8) or B[i]["sty"] == 1 and B[i]["g"].area < 500]
-    put(YARD, U([b["g"].buffer(9, quad_segs=2) for b in homes])); put(LOT, big)
+    put(YARD, U([b["g"].buffer(9, quad_segs=2) for b in homes]))
+    # Bare ground too steep to pave is planted: without this, hillsides look like poured concrete.
+    gx, gy = np.meshgrid(np.arange(big.bounds[0], big.bounds[2], 4.) + 2, np.arange(big.bounds[1], big.bounds[3], 4.) + 2); e = 3.; gx, gy = gx.ravel(), gy.ravel(); sl = np.hypot(terrain_y(LAT, gx + e, gy) - terrain_y(LAT, gx - e, gy), terrain_y(LAT, gx, gy + e) - terrain_y(LAT, gx, gy - e)) / (2 * e); k_ = sl > .17
+    if k_.any(): put(SCRUB, shapely.union_all(shapely.box(gx[k_] - 2, gy[k_] - 2, gx[k_] + 2, gy[k_] + 2)).buffer(2.2, quad_segs=2).buffer(-1.8, quad_segs=2))
+    put(LOT, big)
     out = {k: shapely.make_valid(shapely.set_precision(v.intersection(bx), .004)) for k, v in out.items()}
     # near-surface land under the ocean and unclassified shore reads as sand
     oc = OCEAN.intersection(bx)

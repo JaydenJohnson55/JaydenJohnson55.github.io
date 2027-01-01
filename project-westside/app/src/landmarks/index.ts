@@ -40,6 +40,13 @@ const DEFS: Def[] = [
   { name: 'Barker Hangar roof', x: 4167.4, z: 252.3, basis: 'position: OSM/Overture footprint, lidar height; form: approximate', make: () => T.hangar() },
   { name: 'Mar Vista neighborhood sign', x: 5862, z: 1342.5, basis: EST, make: y => T.marVista(y(5862, 1342.5)) },
   { name: 'Los Angeles Memorial Coliseum', x: 19071, z: 531, basis: 'bowl, field and rim: USGS lidar; outer wall, arches and colours: approximate', make: () => T.coliseum() },
+  { name: 'Fox Village Theater tower', x: 4452, z: -5060, basis: 'position and height: USGS lidar; form and lettering: approximate', make: y => T.villageTower(y(4472, -5055)) },
+  { name: 'Fox Village Theater', x: 4467, z: -5051, basis: 'position: building corner; form: approximate', make: y => T.canopy(4467, -5051, .8, .6, 'VILLAGE', y(4474, -5046)) },
+  { name: 'Bruin Theater', x: 4487, z: -5059, basis: 'position: building corner; form: approximate', make: y => T.canopy(4487, -5059, -.7, .7, 'BRUIN', y(4479, -5052)) },
+  { name: 'Inverted Fountain', x: 5067, z: -5870, basis: OSM, make: y => T.inverted(y(5067, -5870)) },
+  { name: 'Bruin Bear', x: 4678, z: -5972, basis: 'position: OSM; figure: a plain bear of this project, not the sculpture', make: y => T.bear(y(4678, -5972)) },
+  { name: 'Tommy Trojan', x: 19334, z: -189, basis: 'position: OSM; figure: a plain soldier of this project, not the sculpture', make: y => T.trojan(y(19334, -189)) },
+  { name: 'Rose Garden', x: 19266, z: 190, basis: 'position: OSM garden outline; beds and colours: invented', make: y => T.roses(y) },
   { name: 'Aero Theatre marquee', x: -34.17, z: -1709.04, basis: 'position: business listing on the surveyed wall; form: approximate', make: y => T.aero(y(-37, -1712)) },
   ...LIFEGUARD.map(([x, z], i): Def => ({ name: x === 694 ? 'Lifeguard Tower 26' : `Lifeguard tower (unmapped, ${i + 1})`, x, z, basis: x === 694 ? OSM : 'position: approximate, spaced about 270 m; form: approximate', make: y => T.lifeguard(x, z, y(x, z)) })),
 ];

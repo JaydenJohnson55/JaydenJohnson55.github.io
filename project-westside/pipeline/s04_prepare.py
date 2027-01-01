@@ -27,14 +27,27 @@ def sample(a, x, y):
     i = np.clip((np.asarray(x) - X0).astype(int), 0, W - 1); j = np.clip((Y1 - np.asarray(y)).astype(int), 0, H - 1)
     return a[j, i]
 
+def bowl_profile(t, x, z, A=147, B=122, rings=40, sectors=24):
+    """Seat height by distance from the field and direction, as medians. Things standing in the bowl on the day of the flight disappear. The open east end copies the seats beside it, up to street level."""
+    r = np.hypot(x / A, z / B); a = (np.arctan2(z / B, x / A) / (2 * np.pi) * sectors) % sectors; P = np.full((sectors, rings), np.nan)
+    for s in range(sectors):
+        near = np.abs((a - s + sectors / 2) % sectors - sectors / 2) < .75
+        for k in range(rings):
+            v = t[near & (np.abs(r - (k + .5) / rings) < .5 / rings)]
+            if len(v) > 3: P[s, k] = np.median(v)
+    with np.errstate(all="ignore"): import warnings; warnings.simplefilter("ignore"); side = np.nanmedian(P[[3, 4, sectors - 4, sectors - 3]], 0)
+    for s in (0, 1, 2, sectors - 2, sectors - 1): P[s] = np.minimum(side, 55.0)
+    P = np.array([np.interp(np.arange(rings), np.nonzero(~np.isnan(p))[0], p[~np.isnan(p)]) for p in P]); P = np.maximum.accumulate(ndi.median_filter(np.vstack([P[-2:], P, P[:2]]), (3, 3), mode="nearest")[2:-2], 1); P = ndi.gaussian_filter(P, (.6, .6), mode=("wrap", "nearest"))
+    return ndi.map_coordinates(np.vstack([P, P[:1]]), [a, np.clip(r * rings - .5, 0, rings - 1)], order=1, mode="nearest"), P
+
 def bowls(d, top):
     """Open stadium bowls are filled in on the ground model. Their seats and sunken field are real ground, so they come from the lidar surface."""
     for r in load("land_use", ["names", "class"]):
         if r["class"] != "stadium" or "Coliseum" not in (name(r) or "") or r["g"].area < 5e4: continue
         x0, y0, x1, y1 = map(int, r["g"].bounds); j0, j1, i0, i1 = int(Y1) - y1 - 5, int(Y1) - y0 + 5, x0 - int(X0) - 5, x1 - int(X0) + 5; g = d[j0:j1, i0:i1]; t = ndi.median_filter(np.where(top[j0:j1, i0:i1] < 0, g, top[j0:j1, i0:i1]), 7)
         yy, xx = np.mgrid[y1 + 4.5:y1 + 4.5 - t.shape[0]:-1, x0 - 4.5:x0 - 4.5 + t.shape[1]][:, :t.shape[0], :t.shape[1]]; oval = ((xx - (E0 + 19071)) / 147) ** 2 + ((yy - (N0 - 531)) / 122) ** 2 < 1      # read off the scan; keeps the trees outside the gates out
-        t = np.minimum(t, 78.5); m = (np.abs(t - g) > 2.2) & oval; m = ndi.binary_opening(ndi.binary_closing(m, iterations=4), iterations=6); lab, n = ndi.label(m); big = np.argmax(ndi.sum(m, lab, range(1, n + 1))) + 1; m = ndi.binary_fill_holes(lab == big)
-        d[j0:j1, i0:i1] = np.where(m, ndi.gaussian_filter(t, .8), g); np.savez(WORK / "bowl.npz", m=m, t=t, x0=X0 + i0, y1=Y1 - j0); print("bowl:", name(r), int(m.sum()), "m2, from", round(float(t[m].min()), 1), "to", round(float(t[m].max()), 1), "m")
+        t = np.minimum(t, 78.5); t, prof = bowl_profile(t, xx - (E0 + 19071), (N0 - 531) - yy); m = (np.abs(t - g) > 2.2) & oval; m = ndi.binary_opening(ndi.binary_closing(m, iterations=4), iterations=6); lab, n = ndi.label(m); big = np.argmax(ndi.sum(m, lab, range(1, n + 1))) + 1; m = ndi.binary_fill_holes(lab == big)
+        d[j0:j1, i0:i1] = np.where(m, ndi.gaussian_filter(t, .8), g); np.savez(WORK / "bowl.npz", prof=prof, m=m, t=t, x0=X0 + i0, y1=Y1 - j0); print("bowl:", name(r), int(m.sum()), "m2, from", round(float(t[m].min()), 1), "to", round(float(t[m].max()), 1), "m")
     return d
 
 def lattice(d, st, segs):
@@ -268,6 +281,9 @@ def unhide(t, y, over, jump=2.2, most=90):
 
 def decks(segs, low, lat, d1):
     """Bridges, elevated rail and stairs: ribbon with height measured from lidar minima along the way."""
+    for s in segs:      # mapped as a line; the real flight is about 12 m wide
+        c = s["g"].centroid
+        if s["cls"] in ("steps", "footway") and 4812 < c.x - E0 < 4882 and -6112 < N0 - c.y < -6104: s["w"] = 12.
     out = []; BR = [(i, substring(q["g"], a_, b_, True).buffer(q["w"] / 2 + 1), substring(q["g"], a_, b_, True)) for i, q in enumerate(segs) for a_, b_ in q["bridge"] if q["cls"] in CARS | {"rail"} and (b_ - a_) * q["g"].length > 8]; BT = shapely.STRtree([b[1] for b in BR])
     for si, s in enumerate(segs):
         rng = s["bridge"] if s["cls"] != "steps" else [(0, 1)]
@@ -285,6 +301,8 @@ def decks(segs, low, lat, d1):
                 other = [BR[k][1] for k in BT.query(g, predicate="intersects") if BR[k][0] != si and BR[k][2].crosses(g)]
                 y = unhide(t, y, shapely.contains_xy(shapely.unary_union(other), P[:, 0], P[:, 1]) if other else np.zeros(n, bool))
             k = 5 if n > 6 else 3; y = ndi.median_filter(y, k, mode="nearest"); y = ndi.uniform_filter1d(y, k, mode="nearest"); y = np.maximum(y, ty + 0.02)
+            if s["cls"] == "steps":      # trees and railings above a stair are not the stair
+                e0, e1 = float(np.median(y[:2])), float(np.median(y[-2:])); e0 = ty[0] if e0 - ty[0] > 2.5 and y[len(y) // 3] < e0 - 1 else e0; e1 = ty[-1] if e1 - ty[-1] > 2.5 and y[-len(y) // 3] < e1 - 1 else e1; y = np.maximum(np.minimum(y, max(e0, e1) + .15), ty + .02)
             out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
     # Weld shared ends: bridge pieces meeting at one point must agree on height; free ends run 7 m onto solid ground.
     ends = defaultdict(list)
@@ -385,8 +403,11 @@ def settle(bl):
     if f.exists():
         z = np.load(f); m = z["m"]; x0, y1 = float(z["x0"]), float(z["y1"]); poly = shapely.unary_union([shapely.geometry.shape(q) for q, v in rasterio.features.shapes(m.astype(np.uint8), mask=m, transform=from_origin(x0, y1, 1, 1)) if v]).buffer(8); shapely.prepare(poly)
         n = len(bl); bl = [b for b in bl if not poly.intersects(b["g"]) or poly.intersection(b["g"]).area < .3 * b["g"].area]; print(n - len(bl), "generic buildings removed from the stadium")
+    bl = [b for b in bl if not (b["g"].area < 90 and b["g"].distance(Point(E0 + 19350, N0 + 204)) < 6)]          # a box round the statue in front of Bovard, not a building
+    CT = shapely.STRtree([r["g"] for r in load("land_use", ["class", "names"]) if r["class"] in ("university", "college", "school") and r["g"].area > 2500 and "Village" not in (name(r) or "")])
     G = [r["g"] for t in ("land_use", "land") for r in load(t, ["class"]) if r["class"] in ("university", "college", "school", "park", "beach", "garden", "recreation_ground", "golf_course", "stadium") and r["g"].area > 2500]; T = shapely.STRtree(G); k = 0
     for b in bl:
+        if b["sty"] == 2 and len(CT.query(b["g"].representative_point(), predicate="within")) and "village" not in (b["name"] or "").lower(): b["sty"] = 4; k += 1
         if b["sty"] in (0, 6, 8) and len(T.query(b["g"].representative_point(), predicate="within")): b["sty"] = 4; k += 1
     print(k, "small buildings on campuses, in parks and on beaches are no longer drawn as houses or garages"); return bl
 
