@@ -303,6 +303,8 @@ def decks(segs, low, lat, d1):
             k = 5 if n > 6 else 3; y = ndi.median_filter(y, k, mode="nearest"); y = ndi.uniform_filter1d(y, k, mode="nearest"); y = np.maximum(y, ty + 0.02)
             if s["cls"] == "steps":      # trees and railings above a stair are not the stair
                 e0, e1 = float(np.median(y[:2])), float(np.median(y[-2:])); e0 = ty[0] if e0 - ty[0] > 2.5 and y[len(y) // 3] < e0 - 1 else e0; e1 = ty[-1] if e1 - ty[-1] > 2.5 and y[-len(y) // 3] < e1 - 1 else e1; y = np.maximum(np.minimum(y, max(e0, e1) + .15), ty + .02)
+            if s["cls"] == "steps":      # lawns and paths are drawn a kerb above the survey, so clear that over the whole width, or the hillside shows through the edges of a wide flight
+                wide = np.max([terrain_y(lat, P[:, 0] + o * N[:, 0], P[:, 1] + o * N[:, 1]) for o in np.linspace(-hw, hw, max(3, int(s["w"]) + 1))], 0); y = np.maximum(y, np.minimum(wide, ty + .6) + CURB + .04)
             out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
     # Weld shared ends: bridge pieces meeting at one point must agree on height; free ends run 7 m onto solid ground.
     ends = defaultdict(list)

@@ -56,6 +56,7 @@ def init():
     COVER = []; COVC = []
     LU = {("park", None): GRASS, (None, "pitch"): PITCH, (None, "grass"): GRASS, (None, "garden"): GRASS, (None, "playground"): PLAY, (None, "dog_park"): GRASS, (None, "pedestrian"): PLAZA, (None, "plaza"): PLAZA,
           (None, "recreation_ground"): GRASS, (None, "track"): PITCH, (None, "golf_course"): GRASS, (None, "fairway"): GRASS, (None, "green"): GRASS, (None, "cemetery"): GRASS, (None, "village_green"): GRASS, (None, "allotments"): SCRUB, (None, "meadow"): GRASS}
+    COVER.append(shapely.box(E0 + 4814, N0 + 6103, E0 + 4880, N0 + 6115)); COVC.append(PLAZA)      # Janss Steps: the landings are as wide as the flights
     for r in load("land_use", ["class", "subtype"]):
         k = LU.get((None, r["class"]), LU.get((r["subtype"], None)))
         if k is not None and polys(r["g"]): COVER.append(r["g"]); COVC.append(k)
