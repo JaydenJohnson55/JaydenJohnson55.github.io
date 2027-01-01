@@ -53,3 +53,5 @@ button:hover{background:#fff}:focus-visible{outline:3px solid #f1b53d;outline-of
 #spots{grid-template-columns:1fr 1fr}#spots h2{grid-column:1/-1;font-size:18px;margin:10px 0 0}#spots h2:first-child{margin-top:0}#spots button{padding:12px 13px 9px;font-size:16px;line-height:1.2}#spots button small{display:none}#start{gap:16px}#start h1{font-size:clamp(38px,6.4vh,56px);margin-bottom:14px}#start p{margin-bottom:18px}
 @media (max-width:760px){#start{inset:0 0 44px 0;padding-top:28px;padding-bottom:16px}body:has(#start:not([hidden])){background:var(--blade)}}
 #around h2,#settings h2{padding-right:84px}
+#limit{display:none;position:absolute}.car #limit:not(:empty){display:block;left:0;bottom:calc(100% + 8px);background:#f5f5f2;color:#15181a;border:2px solid #15181a;border-radius:6px;padding:4px 9px 2px;font-weight:800;text-align:center;line-height:1.05;font-size:22px}#limit small{display:block;font-size:11px;font-weight:700}
+#speed{position:relative}

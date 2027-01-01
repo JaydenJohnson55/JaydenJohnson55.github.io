@@ -88,6 +88,14 @@ def main():
         speed = [r for r in real if r[4] == "speed"]; S_ = shapely.STRtree([shapely.Point(r[0], r[1]) for r in speed]); sm = st["sm"]
         out = [o for o in out if not sm.is_empty and sm.contains(shapely.Point(o[0] + E0, N0 - o[1]))]          # invented positions stay only where the city has none to give
         print(len(real), "real signs", len(stops), "stop signs added", dict(kinds))
-    dump("signs.json.gz", dict(limits=out, real=real, stops=stops)); print(len(out), "speed limit signs", Counter(o[4] for o in out)); print(dict(c)); print("names:", odd.most_common(25)); print("limits:", wrong.most_common(12))
+    # The limit shown while driving: each street's most common one, corrected by the city's signs where they name it.
+    by = defaultdict(Counter)
+    for s in S:
+        if s["mph"]: by[s["name"]][int(s["mph"])] += s["g"].length
+    for r in real:
+        if r[4] == "speed":
+            p = shapely.Point(r[0] + E0, N0 - r[1]); near = [q for q in S if q["g"].distance(p) < 22]
+            if near: by[min(near, key=lambda q: q["g"].distance(p))["name"]][int(r[5].split("\n")[-1])] += 900
+    dump("signs.json.gz", dict(limits=out, real=real, stops=stops, streets={k: v.most_common(1)[0][0] for k, v in by.items()})); print(len(out), "speed limit signs", Counter(o[4] for o in out)); print(dict(c)); print("names:", odd.most_common(25)); print("limits:", wrong.most_common(12))
     (OUT / "streetcheck.json").write_text(json.dumps(dict(source="City of Santa Monica Speed_Limits layer", counts=c, names=odd.most_common(60), limits=wrong.most_common(60), los_angeles=la_c, los_angeles_names=la_odd.most_common(60)), indent=1))
 if __name__ == "__main__": main()

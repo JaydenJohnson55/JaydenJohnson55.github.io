@@ -17,7 +17,7 @@ export const REGIONS: Region[] = [
     { n: 'Central Avenue', d: 'By the Jazz Park in Historic South Central', x: 21985, z: 1405, yaw: -.8, walk: true } ] },
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x >= r.box[0] && x < r.box[2] && z >= r.box[1] && z < r.box[3]);
-export interface Go { area: string; x?: number; z?: number; yaw?: number; mode?: string; ride?: number }
+export interface Go { area: string; x?: number; z?: number; yaw?: number; mode?: string; ride?: number; note?: string }
 const KEY = 'westside-go';
 /** Opens another area: the page starts again there, so the first area's memory is freed. */
 export function open(g: Go) { try { sessionStorage.setItem(KEY, JSON.stringify(g)); location.reload(); } catch { const q = new URLSearchParams(location.search); q.set('area', g.area); q.set('play', ''); if (g.x !== undefined) q.set('at', [g.x, g.z, g.yaw ?? 0].join(',')); if (g.mode) q.set('mode', g.mode); location.search = q.toString(); } }
