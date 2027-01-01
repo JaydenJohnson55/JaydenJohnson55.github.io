@@ -190,11 +190,13 @@ function showCard() {
         const right = i === s.correct;
         b.classList.add(right ? 'right' : 'wrong');
         if (!/^[✓✗]/.test(b.textContent)) b.prepend(right ? '✓ ' : '✗ ');
+        if (right) for (const other of quiz.querySelectorAll('button')) other.disabled = other !== b;
         verdict.textContent = right ? `Yes. ${s.why}` : 'Not quite. Have another look and try again.';
       };
       quiz.insertBefore(b, verdict);
     });
   }
+  $('found').replaceChildren();
   $('back').disabled = at === 0;
   $('next').disabled = at === lesson.scenes.length - 1;
   $('where').textContent = `${at + 1} of ${lesson.scenes.length}`;
@@ -247,10 +249,10 @@ $('share').onclick = () => {
 function fromFile(raw) {
   const text = (v, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
   const list = (v) => (Array.isArray(v) ? v.slice(0, 12).map((x) => text(x, 500)) : []);
-  if (raw?.tutti !== 1 || !Array.isArray(raw.scenes) || !raw.scenes.length) throw new Error();
+  if (raw?.tutti !== 1 || !Array.isArray(raw.scenes) || !raw.scenes.some((s) => s?.title && s?.narration)) throw new Error();
   return {
     title: text(raw.title, 200) || 'Shared lesson',
-    scenes: raw.scenes.slice(0, 30).map((s) => ({
+    scenes: raw.scenes.filter((s) => s?.title && s?.narration).slice(0, 30).map((s) => ({
       title: text(s.title, 200), narration: text(s.narration), lines: list(s.lines), graph_equation: text(s.graph_equation, 200),
       graph_range: Number(s.graph_range) || 10, model: checkParts(s.model), question: text(s.question, 500), choices: list(s.choices),
       correct: Number.isInteger(s.correct) ? s.correct : 0, why: text(s.why),
@@ -313,14 +315,18 @@ $('form').onsubmit = async (e) => {
   e.preventDefault();
   const topic = $('topic').value.trim();
   if (!topic) return;
-  const { apiKey, level, language } = await chrome.storage.local.get(['apiKey', 'level', 'language']);
-  if (!apiKey) return chrome.runtime.openOptionsPage();
+  if ($('make').disabled) return;
+  $('make').disabled = true; // before anything slow, so a double click can't pay twice
+  const { apiKey, level, language, school } = await chrome.storage.local.get(['apiKey', 'level', 'language', 'school']);
+  if (!apiKey) {
+    $('make').disabled = false;
+    return chrome.runtime.openOptionsPage();
+  }
   stop();
   ready(false);
-  $('make').disabled = true;
   $('status').textContent = 'Writing the lesson. This can take a minute.';
   try {
-    const script = await writeLesson({ apiKey, baseURL: API_BASE, topic, level: level ?? 'school', style: $('style').value, language: LANGUAGES[language] ?? 'English' });
+    const script = await writeLesson({ apiKey, baseURL: API_BASE, topic, level: level ?? 'school', style: $('style').value, language: LANGUAGES[language] ?? 'English', school: school === true });
     await chrome.storage.local.set({ style: $('style').value });
     await keep(script);
     $('status').textContent = '';

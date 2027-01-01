@@ -16,7 +16,7 @@
 body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 15px/1.5 Atkinson, sans-serif; color: var(--ink); background: var(--case); }
 .readable body { font-size: 18px; line-height: 1.75; letter-spacing: .03em; word-spacing: .1em; }
 p, h1, h2 { margin: 0; }
-h1, h2, .lcd #name, #clock { font-family: Pixelify, Atkinson, sans-serif; font-weight: 500; }
+h1, h2, .lcd #name, #clock { font-family: Pixelify, Atkinson, sans-serif; font-weight: 500; font-variant-ligatures: none; }
 button, textarea, input, select { font: inherit; letter-spacing: inherit; color: inherit; }
 button, select, textarea, input:not([type=checkbox], [type=color], [type=file]) { min-height: 32px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); padding: 4px 8px; }
 button { cursor: pointer; transition: background-color .12s, border-color .12s; }
@@ -113,9 +113,15 @@ article ol { margin: 12px 0; padding-left: 24px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print {
-  .bar, .head .pick, .delete, .skip, .when, .page > p, .files { display: none !important; }
+  :root, :root[data-theme] { --ink: #000; --soft: #333; --line: #bbb; --card: #fff; --case: #fff; color-scheme: light; }
+  .bar, .head .pick, .delete, .skip, .when span, .page > p, .files { display: none !important; }
   .page { max-width: none; padding: 0; columns: 2; column-gap: 24px; font-size: 10.5pt; line-height: 1.35; background: #fff; color: #000; }
   .page h1 { font-size: 15pt; column-span: all; }
   article { padding: 8px 0; } article h2 { font-size: 12pt; line-height: 1.3; } article img { max-height: 210px; margin: 6px 0; }
   .watch { color: #000; }
 }
+code { font: 0.92em ui-monospace, monospace; background: var(--case); padding: 0 3px; border-radius: 3px; }
+#card > * { min-width: 0; } #card { overflow-wrap: anywhere; }
+.readable :is(h1, h2, .lcd #name, #clock, #talk) { font-family: Atkinson, sans-serif; font-weight: 700; }
+.readable :is(.tools, .level, .level select, #share, .note, .foot, .hint, .when, .delete, .copy, figcaption) { font-size: 16px; line-height: 1.5; }
+.readable .tools { grid-template-columns: 1fr 1fr; }

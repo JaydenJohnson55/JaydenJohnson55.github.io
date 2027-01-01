@@ -69,7 +69,7 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
     if (!pet.isConnected) return;
     beat++;
     const now = Date.now();
-    const free = look.moves && !calm.matches && state === 'idle' && !grab && !hovered && root.activeElement !== pet && !document.hidden;
+    const free = look.moves && !calm.matches && state === 'idle' && !grab && !hovered && !pet.matches(':focus-visible') && !document.hidden;
     let walking = 0;
     if (!free) walkTo = null;
     else if (now > restUntil) {
@@ -157,11 +157,18 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
   const groups = new Map();
   function group(id, x, y) {
     if (groups.has(id)) return groups.get(id);
+    // Look past the pen layer and the pet, to the page itself.
+    const pen = svg.classList.contains('pen');
+    svg.classList.remove('pen');
+    pet.style.pointerEvents = 'none';
     const under = document.elementFromPoint(x, y) ?? document.documentElement;
+    pet.style.pointerEvents = '';
+    svg.classList.toggle('pen', pen);
     const anchor = under.closest('svg,canvas,img') ?? under;
     const r = anchor.getBoundingClientRect();
     const g = el('g', {}, svg);
-    const made = { g, anchor, left: r.left, top: r.top, n: groups.size };
+    // Lines go underneath, so they never hide a point or its label.
+    const made = { g, lines: el('g', {}, g), marks: el('g', {}, g), taken: [], anchor, left: r.left, top: r.top, n: groups.size };
     groups.set(id, made);
     if (groups.size === 1) requestAnimationFrame(follow);
     return made;
@@ -182,7 +189,22 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
     el('path', dashed ? { class: 'line dash pop', d, stroke: color } : { class: 'line draw', d, stroke: color, pathLength: 1 }, parent);
   }
 
-  function addShape(parent, s, color) {
+  /** Finds the spot beside a point where its label covers the least. */
+  function addLabel(parent, s, taken, color) {
+    const t = el('text', { class: 'pop', fill: color }, parent);
+    t.textContent = s.label;
+    const w = t.getBBox().width;
+    const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const choices = [[9, -25], [9, 8], [-w - 9, -25], [-w - 9, 8], [-w / 2, 10], [-w / 2, -28], [-w / 2, 28], [-w / 2, -46]]
+      .map(([dx, dy]) => ({ x: s.x + dx, y: s.y + dy, w, h: 18 }));
+    const cost = (c) => taken.reduce((n, b) => n + overlap(c, b), 0);
+    const best = choices.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    t.setAttribute('x', best.x);
+    t.setAttribute('y', best.y + 14);
+    taken.push(best);
+  }
+
+  function addShape(parent, s, taken, color) {
     if (s.type === 'path') return stroke(parent, pathOf(s.points), color, s.dashed);
     if (s.type === 'ellipse') {
       const { cx, cy, rx, ry } = s;
@@ -196,8 +218,8 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
     }
     if (s.type === 'point') {
       el('circle', { class: 'pop', cx: s.x, cy: s.y, r: 5.5, fill: color, stroke: '#fff', 'stroke-width': 2 }, parent);
-      if (!s.label) return;
-      s = { x: s.x + 9, y: s.y - 9, text: s.label };
+      if (s.label) addLabel(parent, s, taken, color);
+      return;
     }
     String(s.text).split('\n').forEach((line, i) => {
       el('text', { class: 'pop', x: s.x, y: s.y + i * 21, fill: color }, parent).textContent = line;
@@ -206,15 +228,16 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
 
   function draw({ id, at, shapes, clip }) {
     const made = group(id, ...at);
-    let parent = made.g;
+    let parent = made.lines;
     if (clip) {
       const clipId = `clip-${made.n}`;
       if (!root.getElementById(clipId)) {
         el('rect', { x: clip.left, y: clip.top, width: clip.right - clip.left, height: clip.bottom - clip.top }, el('clipPath', { id: clipId }, made.g));
       }
-      parent = el('g', { 'clip-path': `url(#${clipId})` }, made.g);
+      parent = el('g', { 'clip-path': `url(#${clipId})` }, made.lines);
     }
-    for (const s of shapes) addShape(s.type === 'path' ? parent : made.g, s, markers().tutor[made.n % 3]);
+    for (const s of shapes) if (s.type === 'point') made.taken.push({ x: s.x - 7, y: s.y - 7, w: 14, h: 14 });
+    for (const s of shapes) addShape(s.type === 'path' ? parent : made.marks, s, made.taken, markers().tutor[made.n % 3]);
   }
 
   // The student's pen.
@@ -223,9 +246,7 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
   svg.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     svg.setPointerCapture(e.pointerId);
-    svg.classList.remove('pen'); // so the anchor is the page, not this layer
     const made = group(`pen-${++penCount}`, e.clientX, e.clientY);
-    svg.classList.add('pen');
     penStroke = { points: [[e.clientX, e.clientY]], path: el('path', { class: 'line', stroke: markers().pen }, made.g) };
   });
   svg.addEventListener('pointermove', (e) => {
@@ -233,7 +254,19 @@ import { DEFAULTS, MARKERS, paintPet, SIZES } from './look.js';
     penStroke.points.push([e.clientX, e.clientY]);
     penStroke.path.setAttribute('d', pathOf(penStroke.points));
   });
-  const penUp = () => { penStroke = null; };
+  const penUp = () => {
+    if (penStroke?.points.length === 1) { // a tap makes a dot
+      const [[x, y]] = penStroke.points;
+      penStroke.path.setAttribute('d', `M${x} ${y}h.01`);
+      penStroke.path.style.strokeWidth = '10';
+    }
+    penStroke = null;
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !svg.classList.contains('pen')) return;
+    svg.classList.remove('pen');
+    tell({ type: 'pen-off' });
+  }, true);
   svg.addEventListener('pointerup', penUp);
   svg.addEventListener('pointercancel', penUp);
 

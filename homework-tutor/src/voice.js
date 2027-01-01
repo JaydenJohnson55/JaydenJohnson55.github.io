@@ -4,7 +4,7 @@ let language = 'en-US';
 export function setLanguage(code) { if (LANGUAGES[code]) language = code; }
 
 /** Removes what shouldn't be read aloud. */
-export const speakable = (s) => s.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/[*_`#]/g, '').trim();
+export const speakable = (s) => s.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/(?<=[\w)])\*\*(?=[\w(])/g, ' to the power of ').replace(/[*_`#]/g, '').trim();
 
 /** Collects streamed text and hands back whole sentences, keeping code blocks together. */
 export function sentenceSplitter(emit) {

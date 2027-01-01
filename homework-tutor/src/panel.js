@@ -1,4 +1,5 @@
 // The tutor's side panel: runs the session and ties voice, page and AI together.
+import { splitText } from './text.js';
 import { mountModel } from './model.js';
 import { applyLook, paintPet } from './look.js';
 import { LANGUAGES, setLanguage, createListener, createSpeaker, sentenceSplitter } from './voice.js';
@@ -19,6 +20,7 @@ let penOn = false;
 let watchOn = false;
 let turn = null; // the AbortController of the turn in progress
 let readFiles = new Set(); // class notes this session has already been given
+let reply = { node: null, full: '' }; // the bubble being written
 let lastSent = null; // the page as the AI last saw it
 
 // ---------- the shared page ----------
@@ -28,7 +30,9 @@ async function toPage(message) {
   await chrome.scripting.executeScript({ target: { tabId: shared }, files: ['board.js'] });
   return chrome.tabs.sendMessage(shared, message);
 }
-const tools = createTools(toPage, async (note, area) => {
+chrome.tabs.onRemoved.addListener((id) => { if (id === shared) showSharing(); });
+let drew = false; // whether the shared page has marks on it
+const tools = createTools((m) => { drew = m.type === 'draw'; return toPage(m); }, async (note, area) => {
   let picture = '';
   // Look again, so the picture includes what was just drawn.
   if (area) await new Promise((ok) => setTimeout(ok, 800));
@@ -117,8 +121,9 @@ const speaker = createSpeaker({
 });
 
 /** Updates the buddy on the page. Nothing breaks if the page isn't shared. */
+let petQueue = Promise.resolve(); // one at a time, so an old state never lands last
 function buddy(m) {
-  if (shared) toPage({ type: 'buddy', ...m }).catch(() => {});
+  if (shared) petQueue = petQueue.then(() => toPage({ type: 'buddy', ...m })).catch(() => {});
 }
 function caption(says) { buddy({ says }); }
 async function dressBuddy() {
@@ -158,30 +163,26 @@ function bubble(who, text = '') {
   $('welcome').hidden = true;
   $('log').append(p);
   p.scrollIntoView({ block: 'end' });
+  if (who !== 'you') reply = { node: null, full: '' }; // later words go below this
   return p;
 }
 
-/** Shows plain text with **bold** and code blocks. Never inserts HTML. */
+/** Shows the tutor's text. Never inserts HTML. */
 function render(node, text) {
   node.replaceChildren();
-  for (const [i, part] of text.split('```').entries()) {
-    if (i % 2) {
-      const pre = document.createElement('pre');
-      pre.textContent = part.replace(/^\w*\n/, '');
-      const copy = document.createElement('button');
-      copy.textContent = 'Copy';
-      copy.className = 'copy';
-      copy.onclick = () => navigator.clipboard.writeText(pre.textContent).then(() => { copy.textContent = 'Copied'; });
-      node.append(pre, copy);
-      continue;
-    }
-    for (const [j, s] of part.split(/\*\*|`/).entries()) {
-      const span = document.createElement(j % 2 ? 'strong' : 'span');
-      span.textContent = s;
-      node.append(span);
-    }
+  for (const { kind, text: t } of splitText(text)) {
+    const e = document.createElement({ words: 'span', bold: 'strong', code: 'code', block: 'pre' }[kind]);
+    e.textContent = t;
+    node.append(e);
+    if (kind !== 'block') continue;
+    const copy = document.createElement('button');
+    copy.textContent = 'Copy';
+    copy.className = 'copy';
+    copy.onclick = () => navigator.clipboard.writeText(t).then(() => { copy.textContent = 'Copied'; });
+    node.append(copy);
   }
-  node.scrollIntoView({ block: 'end' });
+  // Show the start of a long reply, not its end.
+  node.scrollIntoView({ block: node.offsetHeight > $('log').clientHeight - 24 ? 'start' : 'end' });
 }
 
 function interrupt() {
@@ -211,18 +212,18 @@ async function say(text, { watching = null } = {}) {
   const mine = new AbortController();
   turn = mine;
   settle();
-  let node;
+  reply = { node: null, full: '' };
+  let spoke = false;
   try {
-    if (!(await ready())) return;
+    if (!(await ready())) return false;
     const seen = watching ?? (await showSharing());
     const view = seen && (await prepare(seen));
-    if (mine.signal.aborted) return;
+    if (mine.signal.aborted) return false;
     const plain = seen && (await smallCopy(seen));
     const same = plain && lastSent && !pageChanged(lastSent, plain, 1);
     const viewNote = !seen ? "[You can't see the student's page right now.]" : same ? '[The page looks the same as the last image.]' : `[Page image: ${view.width} by ${view.height} pixels.]`;
     if (same) delete view.image;
 
-    let full = '';
     const voice = sentenceSplitter((s) => { if (!mine.signal.aborted && $('aloud').checked) { speaker.say(s); settle(); } });
     const files = (await allFiles()).filter((f) => !readFiles.has(f.id));
     const { links } = await tutor.ask({
@@ -239,17 +240,21 @@ async function say(text, { watching = null } = {}) {
       signal: mine.signal,
       onText(delta) {
         if (mine.signal.aborted) return;
+        let { node, full } = reply;
         full += delta;
-        if (watching && QUIET.startsWith(full.trim().slice(0, QUIET.length))) return; // nothing to say, so far
-        node ??= bubble('tutor');
+        reply.full = full;
+        if (!full.trim() || (watching && !spoke && QUIET.startsWith(full.trim().slice(0, QUIET.length)))) return; // nothing to say, so far
+        const first = !node;
+        if (first) node = bubble('tutor');
+        reply = { node, full };
         render(node, full);
-        voice.push(node.dataset.spoke ? delta : full);
-        node.dataset.spoke = '1';
+        voice.push(first ? full : delta);
+        spoke = true;
       },
     });
     for (const f of files) readFiles.add(f.id);
     if (plain) lastSent = plain;
-    if (node) voice.end();
+    if (spoke) voice.end();
     if (links.length) {
       const list = bubble('tutor links');
       for (const { url, title } of links) {
@@ -259,8 +264,10 @@ async function say(text, { watching = null } = {}) {
       }
     }
     $('cost').textContent = `About $${tutor.cost.toFixed(2)} this session`;
+    return true;
   } catch (e) {
     if (!mine.signal.aborted) bubble('note', explainError(e));
+    return false;
   } finally {
     if (turn === mine) {
       turn = null;
@@ -307,6 +314,15 @@ $('talk').onclick = async () => {
 chrome.runtime.onMessage.addListener((m, sender) => {
   if (m.type === 'buddy-click' && sender.id === chrome.runtime.id && sender.tab?.id === shared) $('talk').click();
 });
+chrome.runtime.onMessage.addListener((m, sender) => {
+  if (m.type !== 'pen-off' || sender.id !== chrome.runtime.id) return;
+  penOn = false;
+  $('pen').setAttribute('aria-pressed', false);
+});
+// Keep the newest message in view when the panel changes size.
+let atEnd = true;
+$('log').onscroll = () => { atEnd = $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 60; };
+new ResizeObserver(() => { if (atEnd && $('welcome').hidden) $('log').scrollTop = $('log').scrollHeight; }).observe($('log'));
 $('form').onsubmit = (e) => {
   e.preventDefault();
   const text = $('text').value.trim();
@@ -317,12 +333,15 @@ $('form').onsubmit = (e) => {
 $('text').onkeydown = (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); }
 };
-$('professor').onclick = () => say('Can you draft a question I could send my professor about where we got stuck?');
-$('check').onclick = () => say('Can you check my work so far?');
+$('professor').onclick = () => askOnce('Can you draft a question I could send my professor about where we got stuck?');
+/** For buttons: does nothing while an answer is already on its way. */
+const askOnce = (text) => { if (!turn) say(text); };
+$('check').onclick = () => askOnce('Can you check my work so far?');
 $('pen').onclick = async () => {
   try {
     await toPage({ type: 'pen', on: !penOn });
     penOn = !penOn;
+    if (penOn) drew = true;
     $('pen').setAttribute('aria-pressed', penOn);
   } catch { showSharing(); }
 };
@@ -358,20 +377,27 @@ function tick() {
   $('clock').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
   if (left > 0) return setTimeout(tick, 500);
   endExam();
-  say("Time's up. Please grade what I finished.");
+  const draft = $('text').value.trim();
+  $('text').value = '';
+  say(`Time's up. Please grade what I finished.${draft ? ` My last answer, not finished: ${draft}` : ''}`);
 }
 function endExam() {
   examEnds = 0;
   $('clock').textContent = '';
   $('exam-go').textContent = 'Start';
+  $('mode').disabled = false;
 }
-$('exam-go').onclick = () => {
+$('exam-go').onclick = async () => {
   if (examEnds) { endExam(); return say("I'm finished. Please grade it."); }
   const minutes = Math.min(240, Math.max(1, Number($('minutes').value) || 30));
+  $('mode').disabled = $('exam-go').disabled = true; // changing mode would end the exam
+  const started = await say(`Start a ${minutes}-minute mock exam from my weak spots and class notes. Pick the number of questions to fit.`);
+  $('exam-go').disabled = false;
+  if (!started) return endExam();
+  // The clock starts once the first question is on screen.
   examEnds = Date.now() + minutes * 60000;
   $('exam-go').textContent = 'Finish';
   tick();
-  say(`Start a ${minutes}-minute mock exam from my weak spots and class notes. Pick the number of questions to fit.`);
 };
 const showMode = () => { $('exam').hidden = $('mode').value !== 'exam'; if ($('exam').hidden) endExam(); };
 for (const id of ['level', 'mode']) $(id).onchange = () => { chrome.storage.local.set({ [id]: $(id).value }); showMode(); };
@@ -379,7 +405,7 @@ chrome.storage.local.get(['level', 'mode']).then((saved) => { for (const id in s
 $('notebook').onclick = () => chrome.tabs.create({ url: 'notebook.html' });
 $('lessons').onclick = () => chrome.tabs.create({ url: 'lesson.html' });
 $('settings').onclick = () => chrome.runtime.openOptionsPage();
-for (const b of document.querySelectorAll('[data-say]')) b.onclick = () => say(b.dataset.say);
+for (const b of document.querySelectorAll('[data-say]')) b.onclick = () => askOnce(b.dataset.say);
 
 chrome.storage.onChanged.addListener((c, area) => {
   if (area === 'local' && c.apiKey) { tutor = null; lastSent = null; readFiles = new Set(); }
@@ -401,6 +427,10 @@ chrome.storage.session.get('shared').then((s) => share(s.shared));
 chrome.tabs.onUpdated.addListener((id, info) => {
   if (id !== shared || info.status !== 'complete') return;
   tools.reset();
+  penOn = false;
+  $('pen').setAttribute('aria-pressed', false);
+  if (drew) bubble('note', 'Your page reloaded, so the drawings on it are gone. Ask me to draw them again.');
+  drew = false;
   showSharing();
   dressBuddy();
 });

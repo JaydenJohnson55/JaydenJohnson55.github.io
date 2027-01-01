@@ -255,6 +255,24 @@ try {
     assert.ok(!images(), 'an unchanged page is not sent twice');
   });
 
+  await check('tutor marks stay put with the pen on, a tap makes a dot, and Esc stops the pen', async () => {
+    await page.evaluate(() => scrollTo(0, 0));
+    await panel.click('#clear');
+    await panel.click('#pen');
+    plan = [{ tools: [graph('all')] }, { text: 'Look.' }];
+    await type('draw it again');
+    await page.mouse.click(at(-6, -6)[0], at(-6, -6)[1]);
+    await page.waitForTimeout(900);
+    await page.evaluate(() => scrollBy(0, 100));
+    await page.waitForTimeout(200);
+    for (const p of [[4, -5], [0, 3]]) assert.ok(isRed(await ink([at(...p)[0], at(...p)[1] - 100])), `mark at ${p}`);
+    const [r, gr, b] = await ink([at(-6, -6)[0], at(-6, -6)[1] - 100]);
+    assert.ok(b > r && r > gr, 'pen dot');
+    await page.keyboard.press('Escape');
+    await panel.waitForSelector('#pen[aria-pressed="false"]');
+    await page.evaluate(() => scrollTo(0, 0));
+  });
+
   await check('tutor text is never treated as HTML', async () => {
     plan = [{ text: '<img src=x onerror="window.bad=1"> **bold**' }];
     await type('hi');
@@ -400,6 +418,7 @@ try {
     assert.match(r[0].content, /4 of 5 parts/);
     assert.ok(r[1].is_error);
     assert.equal(await panel.locator('#log canvas.model').count(), 1);
+    assert.match(await panel.locator('#log .tutor').nth(-2).textContent(), /^Spin it around/);
     assert.equal(await panel.locator('#log .links a').getAttribute('href'), 'https://example.org/ramp');
     if (shots) await panel.screenshot({ path: `${shots}/9-model.png` });
   });
@@ -494,9 +513,18 @@ try {
     await idle();
     assert.match(last().messages.at(-1).content.at(-1).text, /Mode: Exam prep[^]*1-minute mock exam/);
     assert.match(await panel.textContent('#clock'), /^(1:00|0:5\d)$/);
+    assert.ok(await panel.locator('#mode').isDisabled());
+    await panel.fill('#text', 'half an answer');
     await panel.evaluate(() => { const now = Date.now; Date.now = () => now() + 61000; });
     await panel.waitForFunction(() => document.querySelector('#log').textContent.includes("Time's up"));
     await idle();
+    assert.equal(await panel.textContent('#clock'), '');
+    assert.match(last().messages.at(-1).content.at(-1).text, /not finished: half an answer/);
+    assert.ok(await panel.locator('#mode').isEnabled());
+    plan = [{ status: 400 }];
+    await panel.click('#exam-go');
+    await idle();
+    await panel.waitForFunction(() => document.querySelector('#exam-go').textContent === 'Start' && !document.querySelector('#exam-go').disabled);
     assert.equal(await panel.textContent('#clock'), '');
   });
 
@@ -521,7 +549,7 @@ try {
 
   await check('web pages cannot reach the key, and the panel logged no errors', async () => {
     assert.equal(await page.evaluate(() => typeof window.chrome?.storage), 'undefined');
-    assert.deepEqual(errors.filter((e) => !e.includes('401')), []);
+    assert.deepEqual(errors.filter((e) => !/status of 40[01]/.test(e)), []);
   });
 } finally {
   await context.close();

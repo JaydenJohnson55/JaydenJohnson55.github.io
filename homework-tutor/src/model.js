@@ -58,6 +58,7 @@ function label(text, color, size) {
   ctx.fillText(text, 12, 33);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
   s.scale.set((size * c.width) / c.height, size, 1);
+  s.userData.label = true;
   return s;
 }
 
@@ -134,15 +135,35 @@ export function createModel(parts, width, height) {
   scene.add(group);
   const ball = new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
   const camera = new THREE.PerspectiveCamera(40, width / height, ball.radius / 50, ball.radius * 40);
-  const away = (ball.radius / Math.sin(THREE.MathUtils.degToRad(20))) * Math.max(1, height / width) * 1.02;
+  const away = (ball.radius / Math.sin(THREE.MathUtils.degToRad(20))) * Math.max(1, height / width) * 0.86;
   const aim = (turn) => {
     camera.position.set(ball.center.x + away * Math.sin(turn) * 0.93, ball.center.y + away * 0.36, ball.center.z + away * Math.cos(turn) * 0.93);
     camera.lookAt(ball.center);
   };
   aim(0.5);
+
+  /** Moves labels up or down on screen until none cover each other. */
+  const labels = group.children.filter((o) => o.userData.label);
+  function spread() {
+    camera.updateMatrixWorld();
+    const tall = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const placed = [];
+    const boxes = labels.map((s) => {
+      const at = s.position.clone().project(camera);
+      const scale = 2 / (tall * camera.position.distanceTo(s.position));
+      return { s, x: at.x, y: at.y, w: (s.scale.x * scale) / camera.aspect, h: s.scale.y * scale };
+    }).sort((a, b) => a.y - b.y);
+    for (const b of boxes) {
+      const clear = (y) => placed.every((p) => Math.abs(p.x - b.x) >= (p.w + b.w) / 2 || Math.abs(p.y - y) >= (p.h + b.h) * 0.46);
+      const shift = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, 4, 5, 6].find((k) => clear(b.y + k * b.h)) ?? 0;
+      b.y += shift * b.h;
+      b.s.center.set(0.5, 0.5 - shift);
+      placed.push(b);
+    }
+  }
   return {
     canvas: renderer.domElement,
-    draw(turn) { if (turn !== undefined) aim(turn); renderer.render(scene, camera); },
+    draw(turn) { if (turn !== undefined) aim(turn); spread(); renderer.render(scene, camera); },
     camera,
     center: ball.center,
     close() {

@@ -10,25 +10,37 @@ const make = (tag, text, parent, cls) => {
   return e;
 };
 
+const skip = new Set(); // notes unticked for printing
+const key = (n) => n.subject.trim().toLowerCase();
+
 async function show() {
-  const notes = await allNotes();
+  const notes = (await allNotes()).sort((a, b) => key(a).localeCompare(key(b)) || b.at - a.at);
   const subject = $('subject').value;
-  const subjects = [...new Set(notes.map((n) => n.subject))].sort();
-  $('subject').replaceChildren(new Option('All subjects', ''), ...subjects.map((s) => new Option(s, s)));
-  $('subject').value = subjects.includes(subject) ? subject : '';
+  const subjects = new Map(notes.map((n) => [key(n), n.subject]));
+  $('subject').replaceChildren(new Option('All subjects', ''), ...[...subjects].map(([k, name]) => new Option(name, k)));
+  $('subject').value = subjects.has(subject) ? subject : '';
   $('notes').replaceChildren();
   $('empty').hidden = notes.length > 0;
-  for (const n of notes.filter((n) => !$('subject').value || n.subject === $('subject').value)) {
+  const shown = notes.filter((n) => !$('subject').value || key(n) === $('subject').value);
+  const canPrint = () => { $('print').disabled = shown.every((n) => skip.has(n.id)); };
+  canPrint();
+  for (const n of shown) {
     const card = make('article', '', $('notes'));
+    card.classList.toggle('skip', skip.has(n.id));
     const head = make('div', '', card, 'head');
     make('h2', n.title, head);
     const pick = make('label', '', head, 'pick');
     const box = make('input', '', pick);
     box.type = 'checkbox';
-    box.checked = true;
-    box.onchange = () => card.classList.toggle('skip', !box.checked);
+    box.checked = !skip.has(n.id);
+    box.onchange = () => {
+      if (box.checked) skip.delete(n.id); else skip.add(n.id);
+      card.classList.toggle('skip', !box.checked);
+      canPrint();
+    };
     pick.append(' Print');
-    make('p', `${n.subject}, ${new Date(n.at).toLocaleDateString()}`, card, 'when');
+    const when = make('p', subjects.get(key(n)), card, 'when');
+    make('span', `, ${new Date(n.at).toLocaleDateString()}`, when);
     make('p', n.idea, card);
     if (n.picture) {
       const img = make('img', '', card);
@@ -46,6 +58,8 @@ async function show() {
     };
   }
 }
+addEventListener('focus', show); // pick up notes saved since
+new BroadcastChannel('notebook').onmessage = show;
 async function showFiles() {
   $('files').replaceChildren();
   for (const f of await allFiles()) {

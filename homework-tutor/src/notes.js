@@ -23,7 +23,12 @@ async function run(mode, work, store = 'notes') {
     db.close();
   }
 }
-export const addNote = (note) => run('readwrite', (s) => s.add({ ...note, at: Date.now() }));
+export async function addNote(note) {
+  await run('readwrite', (s) => s.add({ ...note, at: Date.now() }));
+  const open = new BroadcastChannel('notebook'); // tell an open Notebook page
+  open.postMessage('added');
+  open.close();
+}
 export const allNotes = async () => (await run('readonly', (s) => s.getAll())).reverse();
 export const removeNote = (id) => run('readwrite', (s) => s.delete(id));
 
@@ -42,7 +47,9 @@ export const removeFile = (id) => run('readwrite', (s) => s.delete(id), 'files')
 export async function addFile(file) {
   const type = TYPES[file.name.split('.').pop().toLowerCase()];
   if (!type) throw new Error(`${file.name}: use a PDF, a picture (PNG, JPG, WebP) or a text file.`);
-  const used = (await allFiles()).reduce((n, f) => n + f.size, 0);
+  const files = await allFiles();
+  const old = files.find((f) => f.name === file.name); // the same name replaces it
+  const used = files.reduce((n, f) => n + (f === old ? 0 : f.size), 0);
   if (used + file.size > MAX_TOTAL) throw new Error(`${file.name} doesn't fit. Class notes can be 12 MB in total, so remove one or upload a smaller file.`);
   const data = type === 'text/plain' ? await file.text() : await new Promise((ok, fail) => {
     const r = new FileReader();
@@ -50,6 +57,7 @@ export async function addFile(file) {
     r.onerror = () => fail(r.error);
     r.readAsDataURL(file);
   });
+  if (old) await removeFile(old.id);
   await run('readwrite', (s) => s.add({ name: file.name, size: file.size, type, data }), 'files');
 }
 

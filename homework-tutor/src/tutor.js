@@ -196,12 +196,12 @@ const once = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' 
 const textOf = (reply) => reply.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
 
 /** Writes a short illustrated lesson. */
-export async function writeLesson({ apiKey, baseURL, topic, level, style, language }) {
+export async function writeLesson({ apiKey, baseURL, topic, level, style, language, school }) {
   const client = new Anthropic({ apiKey, baseURL, dangerouslyAllowBrowser: true });
   const reply = await client.beta.messages.stream({
     model: MODEL,
     max_tokens: 64000,
-    system: `You write short, clear STEM lessons of five to nine scenes: why the idea matters, the idea itself, a worked example, a common mistake and a one-line recap, with two or more check questions along the way. Use a 3D model for anything three-dimensional, such as forces, molecules, structures, fields and orbits, and a graph where one fits. Give a scene a graph or a model, not both. Check every calculation. Don't invent sources.`,
+    system: `You write short, clear STEM lessons of five to nine scenes: why the idea matters, the idea itself, a worked example, a common mistake and a one-line recap, with two or more check questions along the way. Use a 3D model for anything three-dimensional, such as forces, molecules, structures, fields and orbits, and a graph where one fits. Give a scene a graph or a model, not both. Check every calculation. Don't invent sources.${school ? ' School mode is on: if the topic is a specific problem, teach the idea with a different example. Never solve that problem or give its answer.' : ''}`,
     messages: [{ role: 'user', content: `Student level: ${LEVELS[level].name}.\nHow they like to learn: ${STYLES[style]}\nWrite it in: ${language}\nTopic: ${topic}` }],
     output_config: { effort: LEVELS[level].effort === 'high' ? 'high' : 'medium', format: { type: 'json_schema', schema: LESSON } },
     ...once,
