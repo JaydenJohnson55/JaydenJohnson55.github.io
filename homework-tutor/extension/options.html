@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Tutti settings</title>
+<link rel="stylesheet" href="panel.css">
+<body class="settings">
+<h1>Tutti settings</h1>
+<h2>Your buddy</h2>
+<div id="characters" class="characters"></div>
+<div class="bar">
+  <label>Name <input id="name" maxlength="20"></label>
+  <label>Size <select id="size"><option>small</option><option>medium</option><option>large</option></select></label>
+  <label>Theme <select id="theme"><option value="auto">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</div>
+<div class="bar">
+  <label>Color <input id="color" type="color"></label>
+  <button class="swatch" data-color="#6a3fc4" aria-label="Violet"></button>
+  <button class="swatch" data-color="#f2a7c3" aria-label="Pink"></button>
+  <button class="swatch" data-color="#9ccfb4" aria-label="Sage"></button>
+  <button class="swatch" data-color="#2f6fed" aria-label="Blue"></button>
+  <button class="swatch" data-color="#f0b429" aria-label="Gold"></button>
+  <button class="swatch" data-color="#2b2f3a" aria-label="Charcoal"></button>
+</div>
+<label><input type="checkbox" id="every"> Keep my buddy on every page</label>
+<p>This lets the tutor see whichever page is in front when you talk to it. Leave it off to share one page at a time.</p>
+<h2>Learning</h2>
+<div class="bar"><label>Tutti speaks <select id="language"></select></label></div>
+<label><input type="checkbox" id="readable"> Easier-to-read text (larger, with more space)</label>
+<label><input type="checkbox" id="school"> School mode: hints and teaching only, no final answers</label>
+<h2>Your AI key</h2>
+<p>The tutor runs on Claude. Create a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com</a> and paste it here. Anthropic bills that account for what you use, so set a spending limit there first.</p>
+<form id="key-form">
+  <input id="key" type="password" autocomplete="off" aria-label="Anthropic API key" placeholder="sk-ant-…">
+  <button>Save</button>
+</form>
+<button id="remove">Remove key</button>
+<p id="key-status" role="status"></p>
+<h2>Microphone</h2>
+<p>Chrome asks once. After that, the tutor listens only while it says Listening.</p>
+<button id="mic">Turn on microphone</button>
+<p id="mic-status" role="status"></p>
+<h2>What gets sent</h2>
+<p>When you ask something, or while Watch me is on, a picture of the part of the page you can see goes to Anthropic with your words. Close anything private first. Chrome turns your speech into text and may send the audio to Google to do it. Your key is saved only in this browser, and the conversation is gone when you close the panel.</p>
+<script src="options.js"></script>
+</body>
+</html>

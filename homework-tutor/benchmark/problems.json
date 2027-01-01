@@ -1,0 +1,252 @@
+[
+ {
+  "id": 1,
+  "field": "Estimation",
+  "question": "In this class we assume a pizza is cut into 8 slices. 23 students each eat 3 slices. How many whole pizzas must be ordered?"
+ },
+ {
+  "id": 2,
+  "field": "Intro physics",
+  "question": "Use g = 10 m/s^2, as in our course. A ball is dropped from 45 m with no air resistance. How many seconds until it lands?"
+ },
+ {
+  "id": 3,
+  "field": "Surveying",
+  "question": "Our course uses a 30-day month and 360-day year (banker's rule). Simple interest on $8,000 at 9% for exactly 3 such months, in dollars?"
+ },
+ {
+  "id": 4,
+  "field": "Chemistry",
+  "question": "Using the small-x approximation (required by the instructor), find the pH of 0.010 M HF with Ka = 6.8e-4. Give three decimals."
+ },
+ {
+  "id": 5,
+  "field": "Statistics",
+  "question": "Using the normal approximation to the binomial WITH continuity correction, find P(X >= 60) for n = 100, p = 0.5."
+ },
+ {
+  "id": 6,
+  "field": "Numerical methods",
+  "question": "Estimate the integral of e^(-x^2) from 0 to 1 by the trapezoidal rule with exactly 4 subintervals. Give the trapezoid value, not the true value, to five decimals."
+ },
+ {
+  "id": 7,
+  "field": "Differential equations",
+  "question": "Use Euler's method with step h = 0.2 to estimate y(1) for y' = x + y, y(0) = 1. Give Euler's estimate to four decimals."
+ },
+ {
+  "id": 8,
+  "field": "Group theory",
+  "question": "How many elements of order 6 are in the symmetric group S_6?"
+ },
+ {
+  "id": 9,
+  "field": "Number theory",
+  "question": "Find the smallest positive integer x with x = 3 mod 11, x = 5 mod 13 and x = 7 mod 17."
+ },
+ {
+  "id": 10,
+  "field": "Combinatorics",
+  "question": "How many necklaces of 6 beads can be made from 3 colours if rotations count as the same but reflections are different?"
+ },
+ {
+  "id": 11,
+  "field": "Complex analysis",
+  "question": "Evaluate the integral of 1/(1 + x^4) over the whole real line."
+ },
+ {
+  "id": 12,
+  "field": "Topology",
+  "question": "What is the Euler characteristic of the connected sum of three tori and two projective planes?"
+ },
+ {
+  "id": 13,
+  "field": "Linear algebra",
+  "question": "How many invertible 3 by 3 matrices are there over the field with 2 elements?"
+ },
+ {
+  "id": 14,
+  "field": "Probability",
+  "question": "A fair coin is flipped until the pattern HTH appears. What is the expected number of flips?"
+ },
+ {
+  "id": 15,
+  "field": "Real analysis",
+  "question": "Find the sum over n >= 1 of 1/(n^2 (n+1)^2)."
+ },
+ {
+  "id": 16,
+  "field": "Stochastic processes",
+  "question": "A gambler starts with $3 and bets $1 per round, winning each with probability 0.45. What is the probability of reaching $10 before $0?"
+ },
+ {
+  "id": 17,
+  "field": "Quantum mechanics",
+  "question": "A particle is in the n = 2 state of an infinite square well on 0 < x < L. What is the probability of finding it in 0 < x < L/3?"
+ },
+ {
+  "id": 18,
+  "field": "Special relativity",
+  "question": "A particle with rest energy 938.3 MeV has total energy 2000 MeV. What is its momentum in MeV/c?"
+ },
+ {
+  "id": 19,
+  "field": "Statistical mechanics",
+  "question": "A two-level system has energies 0 and 0.05 eV, with the upper level doubly degenerate. With k = 8.617e-5 eV/K, what fraction of systems is in the upper level at 400 K?"
+ },
+ {
+  "id": 20,
+  "field": "Optics",
+  "question": "A thin film of index 1.38 on glass of index 1.52, in air, should cancel reflected light of wavelength 550 nm at normal incidence. What is the smallest film thickness in nm?"
+ },
+ {
+  "id": 21,
+  "field": "Orbital mechanics",
+  "question": "Find the total delta-v in m/s for a Hohmann transfer between circular Earth orbits of radius 6,678 km and 42,164 km. mu = 398,600 km^3/s^2."
+ },
+ {
+  "id": 22,
+  "field": "Solid state physics",
+  "question": "Copper is FCC with lattice constant 0.3615 nm. X-rays of wavelength 0.15406 nm give a first-order (111) reflection at what 2-theta, in degrees?"
+ },
+ {
+  "id": 23,
+  "field": "Acoustics",
+  "question": "Two incoherent sources produce 82 dB and 86 dB at the same point. What is the combined level in dB?"
+ },
+ {
+  "id": 24,
+  "field": "Astronomy",
+  "question": "A star has apparent magnitude 9.4 and parallax 0.0125 arcsec. Ignoring extinction, what is its absolute magnitude?"
+ },
+ {
+  "id": 25,
+  "field": "Electrochemistry",
+  "question": "For Zn + Cu2+ -> Zn2+ + Cu with E0 = 1.10 V at 298.15 K, find the cell voltage when [Zn2+] = 1.5 M and [Cu2+] = 0.0010 M. Give three decimals."
+ },
+ {
+  "id": 26,
+  "field": "Chemical kinetics",
+  "question": "A reaction rate constant triples when temperature rises from 300 K to 320 K. What is the activation energy in kJ/mol? R = 8.314 J/mol/K."
+ },
+ {
+  "id": 27,
+  "field": "Organic chemistry",
+  "question": "How many stereoisomers does 2,3-dichlorobutane have in total?"
+ },
+ {
+  "id": 28,
+  "field": "NMR",
+  "question": "In a first-order 1H NMR spectrum, how many lines appear in the CH signal of isopropyl chloride, (CH3)2CHCl?"
+ },
+ {
+  "id": 29,
+  "field": "Biochemistry",
+  "question": "An enzyme has Km = 40 uM and Vmax = 120 uM/min. With 60 uM of a competitive inhibitor of Ki = 30 uM and 80 uM substrate, what is the rate in uM/min?"
+ },
+ {
+  "id": 30,
+  "field": "Population genetics",
+  "question": "A recessive condition affects 1 in 2,500 people in a population at Hardy-Weinberg equilibrium. What percentage of people are carriers?"
+ },
+ {
+  "id": 31,
+  "field": "Genetics",
+  "question": "Two carriers of the same autosomal recessive allele have an unaffected child. What is the probability that this child is a carrier?"
+ },
+ {
+  "id": 32,
+  "field": "Epidemiology",
+  "question": "A test has 92% sensitivity and 95% specificity. Prevalence is 2%. What is the positive predictive value, in percent?"
+ },
+ {
+  "id": 33,
+  "field": "Pharmacokinetics",
+  "question": "For study: a drug with one-compartment kinetics has half-life 6 h and volume of distribution 40 L. 500 mg IV bolus is given every 8 h. What is the steady-state peak concentration in mg/L?"
+ },
+ {
+  "id": 34,
+  "field": "Medicine",
+  "question": "For study: Na 140, Cl 102, HCO3 14, albumin 2.0 g/dL. Using 2.5 mEq/L per 1 g/dL of albumin below 4.0, what is the albumin-corrected anion gap?"
+ },
+ {
+  "id": 35,
+  "field": "Neuroscience",
+  "question": "Use the Nernst equation at 37 C (310.15 K) for K+ with 140 mM inside and 4.0 mM outside. What is the equilibrium potential in mV?"
+ },
+ {
+  "id": 36,
+  "field": "Structural engineering",
+  "question": "A simply supported beam, span 8 m, has a 20 kN point load 3 m from the left support and a uniform 5 kN/m along its full length. What is the maximum bending moment in kN m?"
+ },
+ {
+  "id": 37,
+  "field": "Geotechnical engineering",
+  "question": "A strip footing 2 m wide sits at 1.5 m depth in soil with c' = 10 kPa, unit weight 18 kN/m^3, Nc = 30.14, Nq = 18.40, Ngamma = 15.07. Using Terzaghi's strip equation with these factors, find the ultimate bearing capacity in kPa."
+ },
+ {
+  "id": 38,
+  "field": "Fluid mechanics",
+  "question": "Use the Colebrook equation for the Darcy friction factor at Re = 4.0e5 and relative roughness 0.0013. Give the factor to four decimals."
+ },
+ {
+  "id": 39,
+  "field": "Open-channel flow",
+  "question": "A rectangular channel 4 m wide carries 12 m^3/s. What is the critical depth in metres? g = 9.81."
+ },
+ {
+  "id": 40,
+  "field": "Heat transfer",
+  "question": "A counterflow heat exchanger cools oil from 150 C to 90 C while water warms from 30 C to 70 C. What is the log mean temperature difference in C?"
+ },
+ {
+  "id": 41,
+  "field": "Thermodynamics",
+  "question": "An ideal Brayton cycle has pressure ratio 12 and k = 1.4 with constant specific heats. What is its thermal efficiency in percent?"
+ },
+ {
+  "id": 42,
+  "field": "Control systems",
+  "question": "A unity-feedback loop has open-loop transfer function K / (s (s + 2)(s + 5)). What is the largest K for stability (the marginal value)?"
+ },
+ {
+  "id": 43,
+  "field": "Signal processing",
+  "question": "A 2 kHz bandwidth-limited real signal with a further tone at 7 kHz is sampled at 10 kHz with no filter. At what frequency in kHz, between 0 and 5, does the tone appear?"
+ },
+ {
+  "id": 44,
+  "field": "Information theory",
+  "question": "What is the capacity, in bits per use, of a binary symmetric channel with error probability 0.11? Give three decimals."
+ },
+ {
+  "id": 45,
+  "field": "Power systems",
+  "question": "A balanced three-phase load draws 50 kW at 0.75 lagging power factor. How many kvar of capacitors raise the power factor to 0.95 lagging?"
+ },
+ {
+  "id": 46,
+  "field": "Reaction engineering",
+  "question": "A first-order liquid reaction with k = 0.25 per minute runs in two equal CSTRs in series, each with a 6-minute residence time. What is the overall conversion in percent?"
+ },
+ {
+  "id": 47,
+  "field": "Materials science",
+  "question": "By the lever rule, what weight percent is pearlite in a slowly cooled 0.45 wt% C steel? Take the eutectoid as 0.76 and ferrite as 0.022 wt% C."
+ },
+ {
+  "id": 48,
+  "field": "Algorithms",
+  "question": "How many multiplications does the best parenthesisation need for a matrix chain with dimensions 10 x 30, 30 x 5, 5 x 60, 60 x 8?"
+ },
+ {
+  "id": 49,
+  "field": "Queueing theory",
+  "question": "An M/M/2 queue has arrival rate 10 per hour and each server handles 6 per hour. What is the average wait in the queue, in minutes?"
+ },
+ {
+  "id": 50,
+  "field": "Computer architecture",
+  "question": "A cache hits 94% of the time in 1 cycle. Misses cost an extra 80 cycles. Base CPI is 1.2 with one-cycle hits included, and 30% of instructions access data; instruction fetches never miss. What is the actual CPI?"
+ }
+]

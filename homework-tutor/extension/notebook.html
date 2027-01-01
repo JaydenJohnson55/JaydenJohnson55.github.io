@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Notebook</title>
+<link rel="stylesheet" href="panel.css">
+<body class="page">
+<h1>Notebook</h1>
+<section class="files">
+  <h2>Class notes</h2>
+  <p>Add your professor's notes, slides or worked examples. Tutti follows their methods and notation. They go to Anthropic with your questions, and long files cost more to read.</p>
+  <label>Add files <input id="upload" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"></label>
+  <p id="upload-status" role="status"></p>
+  <ul id="files"></ul>
+</section>
+<h2 class="files">What we've worked on</h2>
+<div class="bar">
+  <select id="subject" aria-label="Subject"></select>
+  <button id="print">Print cheat sheet</button>
+</div>
+<p id="empty" hidden>Nothing here yet. When you finish a problem with the tutor, it saves the steps and a picture here.</p>
+<div id="notes"></div>
+<script src="notebook.js"></script>
+</body>
+</html>

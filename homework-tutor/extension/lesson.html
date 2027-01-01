@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Lessons</title>
+<link rel="stylesheet" href="panel.css">
+<body class="page">
+<h1>Lessons</h1>
+<p>Name any STEM idea. Tutti builds a short lesson at your level, and you choose how to take it.</p>
+<form id="form" class="bar">
+  <input id="topic" maxlength="500" aria-label="Topic" placeholder="Forces on a block sliding down a ramp">
+  <select id="style" aria-label="How you like to learn">
+    <option value="pictures">Show me pictures</option>
+    <option value="examples">Show me examples</option>
+    <option value="ideas">Start with the big idea</option>
+    <option value="questions">Ask me questions</option>
+  </select>
+  <button id="make">Make lesson</button>
+</form>
+<div class="bar">
+  <select id="saved" aria-label="Past lessons" hidden></select>
+  <label>Open a lesson file from a friend <input id="import" type="file" accept=".json"></label>
+</div>
+<p id="status" role="status"></p>
+<section id="lesson" hidden>
+  <div class="bar">
+    <button id="read-tab" aria-pressed="true">Click through</button>
+    <button id="watch-tab" aria-pressed="false">Watch</button>
+    <button id="talk-tab">Talk it through</button>
+    <button id="share">Send to a friend</button>
+  </div>
+  <div id="read">
+    <div id="card"></div>
+    <div class="bar">
+      <button id="back">Back</button>
+      <span id="where"></span>
+      <button id="next">Next</button>
+      <button id="find">Find a real 3D model</button>
+    </div>
+    <ul id="found"></ul>
+  </div>
+  <div id="watch" hidden>
+    <canvas id="screen" width="1280" height="720" role="img" aria-label="Video"></canvas>
+    <div class="bar">
+      <button id="play">Play with voice</button>
+      <button id="stop">Stop</button>
+      <button id="save">Save video</button>
+    </div>
+    <p>Saved videos have captions but no voice yet.</p>
+  </div>
+</section>
+<script src="lesson.js"></script>
+</body>
+</html>
