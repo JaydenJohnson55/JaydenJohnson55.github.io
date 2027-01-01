@@ -30,6 +30,10 @@ On 2026-12-26 the owner approved publishing without the Strix scan. It should be
 
 Added aerial photos, a view from above and forecast weather. Strix was NOT RUN on this version either: there is still no key. The page's policy did not need to be loosened: photos are the site's own files, and forecasts come from the same weather service. Broken or missing forecast data is covered by tests.
 
+### Version of 2027-01-01
+
+Added Westwood, UCLA, USC and South Central, the Metro, address search, and a map you can jump from. Strix was NOT RUN: there is still no key. This version is not published. The page's policy is unchanged. Browser checks confirm that the policy blocks other sites and that outside text is never run as code. Typed text is shown as plain text, and the address data holds block ranges, never a list of homes.
+
 ## Protections
 
 - The production pages carry a Content Security Policy: own files only, plus `api.weather.gov`.

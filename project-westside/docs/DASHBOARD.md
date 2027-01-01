@@ -1,6 +1,6 @@
 # Dashboard
 
-Status on 2026-12-26. Numbers come from the files in `app/qa/out` and `app/public/data/report.json`.
+Status on 2027-01-01. Numbers come from the files in `app/qa/out`, `app/qa/out-south` and `app/public/data/report.json`.
 
 ## Agents
 
@@ -22,30 +22,43 @@ Agent usage: 06 used about 252,000 tokens in 20 minutes. 05, 06b and 08b used ab
 
 ## Robot results
 
-| Test | Passed | Total |
+| Test | Passed | Notes |
 |---|---|---|
-| Bike segments | 17,424 | 17,430 |
-| Walking segments | 36,498 | 36,512 |
-| Sidewalks clean | 6,097 | 6,381 |
-| Crosswalks clean | 4,009 | 4,026 |
-| Footpaths clean | 7,441 | 7,691 |
-| Car segments, each legal direction | 31,198 | 31,409 |
-| Car segments in continuous drives (417 restarts after failures) | 31,073 | 31,409 |
-| Long drives across town | 18 | 20 |
-| Unit and world tests | 101 | 101 |
+| Westside: ride every legal bike segment | 26,947 of 26,974 | 1,762 km, 0 falls through the ground |
+| Westside: walk every legal walking segment | 59,840 of 59,888 | 3,295 km, 0 falls through the ground |
+| Westside: drive every legal car segment in every legal direction | 48,056 of 48,475 | 2,013 km from standing starts |
+| Westside: long drives, both directions | 18 of 20 | Failures: Pier deck to Main Street (return); National at Barrington to Palisades Park (return) |
+| USC and South Central: ride every legal bike segment | 17,180 of 17,186 | 1,256 km, 0 falls through the ground |
+| USC and South Central: walk every legal walking segment | 36,247 of 36,275 | 2,206 km, 0 falls through the ground |
+| USC and South Central: drive every legal car segment in every legal direction | 31,929 of 32,148 | 1,544 km from standing starts |
+| USC and South Central: long drives, both directions | 15 of 20 | Failures: Jefferson and Figueroa to Slauson; Vermont and Vernon to Washington and Grand; Vermont and Vernon to Washington and Grand (return); Avalon and Slauson to University Park; Avalon and Slauson to University Park (return) |
+| Unit and world tests | 127 of 127 | `npm test` |
 
-Left out of robot tests and disclosed: paths through buildings, private roads and tunnels. For cars that is 1,017 private, 190 closed, 33 covered and 47 indoor segments. 194 mapped gates and bollards are not modeled.
+The repeat run after the stairs were rebuilt gave the same counts as the run before it. Car segments count as passed here on the first pass only. With one retry, 80,067 of 80,623 pass across both areas. Most failed long drives near USC stop at two places: a 110 ramp at the edge of a bridge, and Adams at Flower. Sidewalk and crosswalk checks were last run on 2026-12-26 for Santa Monica only, and are not repeated here.
+
+Left out of robot tests and disclosed: Westside: left out, private or no access, 1,926 segments; Westside: left out, runs inside a building, 561 segments; Westside: left out, tunnel or covered, 94 segments; USC and South Central: left out, private or no access, 2,819 segments; USC and South Central: left out, runs inside a building, 321 segments; USC and South Central: left out, tunnel or covered, 56 segments.
 
 ## Measured accuracy
 
+| Check | Result | Sample |
+|---|---|---|
+| Westside: street length against true ground distance | 0.018% short, constant | 1,500 segments |
+| Westside: mapped runway against FAA survey, end 3 | 2.66 m across, 0.01 m in height | 1 point |
+| Westside: mapped runway against FAA survey, end 21 | 2.53 m across, 0.02 m in height | 1 point |
+| Westside: street surface against raw lidar | 1 cm typical, 6 cm at the 95th percentile | 3,485 points |
+| Westside: building footprint against lidar | 1.118 m typical offset, 2.236 m at the 90th percentile | 140 isolated buildings |
+| Westside: building height against mapped height | 0.75 m typical difference | 2,387 buildings |
+| USC and South Central: street length against true ground distance | 0.023% short, constant | 1,500 segments |
+| USC and South Central: street surface against raw lidar | 1 cm typical, 4 cm at the 95th percentile | 2,985 points |
+| USC and South Central: building footprint against lidar | 1.118 m typical offset, 1.781 m at the 90th percentile | 82 isolated buildings |
+| USC and South Central: building height against mapped height | 0.66 m typical difference | 1,667 buildings |
+| Santa Monica: land area against the city's boundary | 22.03 against 22.03 km², 0.11 km² mismatched | Whole city |
+
+94.8% of buildings across both areas have a measured height. The roof, bike lane and tree checks below are from 2026-12-26 and cover the first area only.
+
 | Check | Result |
 |---|---|
-| FAA survey of both runway ends | 2.5 and 2.7 m across, 1 and 2 cm in height |
-| Street surface against raw lidar | 1 cm typical, 6 cm at the 95th percentile, 2,219 points |
-| Footprints against lidar | 1.1 m typical offset, 2.1 m at the 90th percentile, 69 isolated buildings |
 | Roof surface against raw lidar | 0.33 m typical error, 1.05 m at the 90th percentile, 2,500 buildings |
-| Building heights measured | 95.5% of 43,806 |
-| Santa Monica land area against the city's boundary | 22.03 against 22.03 km², 0.11 km² mismatched |
 | Official bike lanes found in our map | 99.5% |
 | Trees with a surveyed species | 33,997 of 120,979 |
 

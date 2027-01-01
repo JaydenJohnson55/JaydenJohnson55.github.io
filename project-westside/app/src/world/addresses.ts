@@ -1,6 +1,8 @@
 /** Finds where a typed street address is from block ranges. The data holds blocks, never a list of homes. */
 export interface AddressData { names: string[]; blocks: number[][] }
-export interface Spot { name: string; x: number; z: number; exact: boolean; /** Unit vector from the street towards the address, or null when the side is unknown. */ face: [number, number] | null; near: boolean }
+export interface Spot { name: string; x: number; z: number; exact: boolean; /** Unit vector from the street towards the address, or null when the side is unknown. */ face: [number, number] | null; near: boolean; /** House numbers between this and the closest block. */ gap: number }
+/** The player's own area comes first. Another area only wins when the local street misses the number by a good part of a block. */
+export const order = (l: Spot[]) => l.sort((a, b) => +(a.gap > 30) - +(b.gap > 30));
 const DIR = /^(north|south|east|west|n|s|e|w) /;
 export class Addresses {
   private by = new Map<number, number[][]>(); private keys: string[];
@@ -15,7 +17,7 @@ export class Addresses {
     // "1900 Westwood Blvd" is a street before it is a city, so the city is only cut off when the whole text names no street.
     const known = (q: string) => this.keys.some(k => k.startsWith(q) || k.replace(DIR, '').startsWith(q.replace(DIR, ''))); let s = tidy(raw); if (!known(s)) s = tidy(raw.replace(/\s+(santa monica|los angeles|mar vista|westwood|venice|sawtelle)?\s*,?\s*(ca|california)?\s*\d{0,5}\s*$/i, '')); if (!s) return null; const bare = s.replace(DIR, ''), out: [number, Spot][] = [];
     this.keys.forEach((k, i) => { const b = k.replace(DIR, ''), rank = k === s ? 0 : b === bare ? 1 : k.startsWith(s) || b.startsWith(bare) ? 2 : 9; if (rank === 9) return; let best: Spot | null = null, d = 1e9;
-      for (const [, u, v, ax, az, bx, bz, side, exact] of this.by.get(i) ?? []) { const lo = Math.min(u, v), hi = Math.max(u, v), off = n < lo ? lo - n : n > hi ? n - hi : 0, parity = exact && (u - n) % 2 !== 0 ? 1.5 : 0; if (off + parity >= d) continue; d = off + parity; const l = Math.hypot(bx - ax, bz - az) || 1, edge = Math.min(.35, 16 / l), f = u === v ? .5 : Math.max(edge, Math.min(1 - edge, (n - u) / (v - u))), dx = (bx - ax) / l, dz = (bz - az) / l; best = { name: `${n} ${this.data.names[i]}`, x: ax + (bx - ax) * f, z: az + (bz - az) * f, exact: !!exact && !off, face: side ? [dz * side, -dx * side] : null, near: off > 0 }; }
+      for (const [, u, v, ax, az, bx, bz, side, exact] of this.by.get(i) ?? []) { const lo = Math.min(u, v), hi = Math.max(u, v), off = n < lo ? lo - n : n > hi ? n - hi : 0, parity = exact && (u - n) % 2 !== 0 ? 1.5 : 0; if (off + parity >= d) continue; d = off + parity; const l = Math.hypot(bx - ax, bz - az) || 1, edge = Math.min(.35, 16 / l), f = u === v ? .5 : Math.max(edge, Math.min(1 - edge, (n - u) / (v - u))), dx = (bx - ax) / l, dz = (bz - az) / l; best = { name: `${n} ${this.data.names[i]}`, x: ax + (bx - ax) * f, z: az + (bz - az) * f, exact: !!exact && !off, face: side ? [dz * side, -dx * side] : null, near: off > 0, gap: off }; }
       if (best && d < 130) out.push([rank + (d > 2 ? .5 : 0), best]); });
     return out.sort((a, b) => a[0] - b[0]).slice(0, limit).map(o => o[1]);
   }

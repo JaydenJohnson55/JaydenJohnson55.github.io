@@ -306,6 +306,15 @@ def decks(segs, low, lat, d1):
             if s["cls"] == "steps":      # lawns and paths are drawn a kerb above the survey, so clear that over the whole width, or the hillside shows through the edges of a wide flight
                 wide = np.max([terrain_y(lat, P[:, 0] + o * N[:, 0], P[:, 1] + o * N[:, 1]) for o in np.linspace(-hw, hw, max(3, int(s["w"]) + 1))], 0); y = np.maximum(y, np.minimum(wide, ty + .6) + CURB + .04)
             out.append(dict(seg=si, cls=s["cls"], w=s["w"], P=P, N=N, y=y, ty=ty, a=a, b=b))
+    # Two tracks on one viaduct are level with each other. Where lidar missed the deck under one of them, take the other's height.
+    R = [d for d in out if d["cls"] == "rail"]; XY = np.vstack([d["P"] for d in R]) if R else np.zeros((0, 2)); Y = np.concatenate([d["y"] for d in R]) if R else np.zeros(0); own = np.concatenate([np.full(len(d["y"]), i) for i, d in enumerate(R)]) if R else np.zeros(0); DR = np.vstack([np.c_[d["N"][:, 1], -d["N"][:, 0]] for d in R]) if R else np.zeros((0, 2)); n = 0
+    for i, d in enumerate(R):
+        y = d["y"].copy()
+        for k, (p, t) in enumerate(zip(d["P"], np.c_[d["N"][:, 1], -d["N"][:, 0]])):
+            v = XY - p; al = np.abs(v @ t); ac = np.abs(v @ [-t[1], t[0]]); m = (own != i) & (al < 2.2) & (ac > 3) & (ac < 13) & (np.abs(DR @ t) > .97) & (Y - y[k] > .3) & (Y - y[k] < 4)
+            if m.any(): y[k] = Y[m].max(); n += 1
+        if (y != d["y"]).any(): d["y"] = ndi.uniform_filter1d(y, 3, mode="nearest")
+    print(n, "points of sagging track raised to the track beside them", flush=True)
     # Weld shared ends: bridge pieces meeting at one point must agree on height; free ends run 7 m onto solid ground.
     ends = defaultdict(list)
     for d in out:

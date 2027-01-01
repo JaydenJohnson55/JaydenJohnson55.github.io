@@ -7,9 +7,9 @@
 <title>Project Westside: ride the real Santa Monica</title>
 <meta name="description" content="A 1:1, open-data, browser-playable model of parts of Los Angeles: Santa Monica, Westwood, UCLA, USC and South Central. Walk, cycle, drive or ride the Metro at real scale.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='8' width='32' height='16' rx='3' fill='%231d4e7a'/%3E%3Cpath d='M5 19c4-6 7 3 11-1s6-4 11 0' stroke='%23fff' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/main-C7Hhm_I0.js"></script>
+  <script type="module" crossorigin src="./assets/main-DAWhP6bS.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BnyTyFZV.js">
-  <link rel="stylesheet" crossorigin href="./assets/main-DZN3Si5U.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-2GSnOkXQ.css">
 </head>
 <body>
 <canvas id="view" aria-label="3D view of the Westside"></canvas>
@@ -18,7 +18,7 @@
   <div id="blade" aria-live="polite"><b></b><span></span></div>
   <form id="search" role="search"><input id="q" type="search" placeholder="Address, street or place" aria-label="Address, street or place" autocomplete="off"><ul id="hits" hidden></ul></form>
   <div id="guide" hidden><div><b id="turn"></b><strong></strong><span></span></div><button id="auto">Ride it for me</button><button id="endroute">End route</button></div>
-  <button id="train" data-act="train" title="Board or leave a train (G)" hidden></button><div id="dash"><div id="speed"><output>0</output><span>mph</span></div><div id="keys"><span id="modes" role="group" aria-label="How you travel. E switches."><button data-mode="walk" aria-pressed="false">Walk</button><button data-mode="bike" aria-pressed="true">Bike</button><button data-mode="car" aria-pressed="false">Car</button></span><button data-act="view">First person</button><button data-act="above" title="See the city from above (B)">View from above</button><button data-act="reset">Reset</button><button data-act="around" aria-expanded="false" title="What is around me (F)">Around you</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
+  <button id="train" data-act="train" title="Board or leave a train (G)" hidden></button><div id="dash"><div id="speed"><div id="limit" aria-label="Speed limit"></div><output>0</output><span>mph</span></div><div id="keys"><span id="modes" role="group" aria-label="How you travel. E switches."><button data-mode="walk" aria-pressed="false">Walk</button><button data-mode="bike" aria-pressed="true">Bike</button><button data-mode="car" aria-pressed="false">Car</button></span><button data-act="view">First person</button><button data-act="above" title="See the city from above (B)">View from above</button><button data-act="reset">Reset</button><button data-act="around" aria-expanded="false" title="What is around me (F)">Around you</button><button data-act="settings" aria-expanded="false">Settings</button></div></div>
   <p id="hint" role="status" hidden></p>
   <section id="around" hidden aria-label="Around you"><h2>Around you</h2><button class="x" data-act="around">Close</button><p></p><ul></ul></section>
   <p id="now" aria-label="Time and weather in Santa Monica"></p><button id="day" data-act="day" hidden>See it in daylight</button>

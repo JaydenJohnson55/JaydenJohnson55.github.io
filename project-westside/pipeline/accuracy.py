@@ -60,7 +60,7 @@ R["buildings"] = dict(total=tot, lidar_heights=tot - est, estimated_heights=est,
 # 5. FAA-surveyed runway ends (KSMO 3/21, airnav.com, data effective 2025-11-27): independent of OSM, Overture and the lidar.
 from s04_prepare import terrain_y
 from area import project
-lat = np.load(WORK / "lattice.npy"); rw = next(r["g"] for r in load("infrastructure", ["class"]) if r["class"] == "runway" and r["g"].length > 900 and r["g"].distance(Point(365900, 3764700)) < 1500); R["faa_runway_ends"] = []
-for nm, la, lo, ft in (("3", 34 + .743782 / 60, -(118 + 27.321517 / 60), 126.5), ("21", 34 + 1.154843 / 60, -(118 + 26.835203 / 60), 169.8)):
+lat = np.load(WORK / "lattice.npy"); rw = next((r["g"] for r in load("infrastructure", ["class"]) if r["class"] == "runway" and r["g"].length > 900 and r["g"].distance(Point(365900, 3764700)) < 1500), None); R["faa_runway_ends"] = []
+for nm, la, lo, ft in () if rw is None else (("3", 34 + .743782 / 60, -(118 + 27.321517 / 60), 126.5), ("21", 34 + 1.154843 / 60, -(118 + 26.835203 / 60), 169.8)):
     p = project(Point(lo, la)); e = min(p.distance(Point(c)) for c in rw.coords); y = float(terrain_y(lat, np.array([p.x]), np.array([p.y]))[0]); R["faa_runway_ends"].append(dict(runway=nm, horizontal_error_m=round(e, 2), height_error_m=round(y - ft * .3048, 2)))
 (OUT.parent / "accuracy.json").write_text(json.dumps(R, indent=1)); print(json.dumps(R, indent=1))

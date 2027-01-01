@@ -11,3 +11,4 @@ app/public/data/*
 !app/public/data/LICENSE.txt
 app/public/accuracy.json
 app/public/city_check.json
+app/public/accuracy-south.json

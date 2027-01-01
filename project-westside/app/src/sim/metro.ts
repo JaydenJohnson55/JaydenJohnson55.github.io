@@ -74,6 +74,8 @@ export class Metro {
   /** A train standing at a platform within reach of the player. */
   near(x: number, y: number, z: number): Train | null { for (const t of this.now) if (t.stop && t.stop.left > 1.5 && Math.abs(this.line.at(t.track, t.s - LEN / 2)[1] - y) < 5) for (let s = 0; s <= LEN; s += 5) { const p = this.line.at(t.track, t.s - s); if (Math.hypot(p[0] - x, p[2] - z) < 9) return t; } return null; }
   station(x: number, z: number, r = 130): string | null { for (let i = 0; i < this.line.runs.length; i++) for (const q of this.line.runs[i].stops) { const p = this.line.at(i, q.s - LEN / 2); if (Math.hypot(p[0] - x, p[2] - z) < r) return q.name; } return null; }
+  /** Where to step to when a train would run through someone on the track bed. Platforms are higher and not affected. */
+  clear(x: number, y: number, z: number): [number, number] | null { for (const t of this.now) { const m = this.line.at(t.track, t.s - LEN / 2); if (Math.hypot(m[0] - x, m[2] - z) > LEN) continue; for (let s = -4; s <= LEN; s += 2) { const p = this.line.at(t.track, t.s - s), d = Math.hypot(p[0] - x, p[2] - z); if (d > 1.9 || Math.abs(p[1] - y) > .7) continue; const a = this.line.at(t.track, t.s - s + 2), l = Math.hypot(a[0] - p[0], a[2] - p[2]) || 1, rx = -(a[2] - p[2]) / l, rz = (a[0] - p[0]) / l, k = Math.sign((x - p[0]) * rx + (z - p[2]) * rz) || 1; return [p[0] + rx * k * 2.1, p[2] + rz * k * 2.1]; } } return null; }
   board(t: Train) { this.ride = { track: t.track, n: t.n, seat: 0 }; }
   riding(): Train | null { return this.ride && this.line.train(this.ride.track, this.ride.n, this.t); }
   /** Points along moving trains and just ahead of them, which road traffic waits for. */

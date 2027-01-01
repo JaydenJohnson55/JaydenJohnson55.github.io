@@ -66,3 +66,7 @@ A gzip file: `u32` header length, JSON header `{v, t:[tx,tz], s:{name:[offset,co
 ## Streaming
 
 Two workers fetch and mesh tiles. One tile is uploaded per frame, nearest first. Fine detail and furniture are drawn only near the player, and trees switch to simpler shapes with distance. Graphics steps down automatically if frame time stays high.
+
+## Areas
+
+The map is split into areas that share one origin: the Westside in `data/` and USC with South Central in `data-south/`. One area is in memory at a time. Going to the other one stores the destination for the session and reloads the page. Each area is built with `WESTSIDE_REGION=west` or `south` and `pipeline/run_all.sh`. The list of areas is in `app/src/regions.ts` and `pipeline/config.py`. Build one area at a time: two together ran out of memory on a 16 GB machine.

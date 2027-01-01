@@ -53,6 +53,10 @@ export class CollisionWorld {
   }
   /** Extra solid (landmark models). */
   solid(t: string, x: number, z: number, r: number, y0: number, y1: number) { const L = this.tiles.get(t); if (L) this.pole(L, { k: 1, t, x, z, r, y0, y1 }); }
+  /** Extra walkable triangle (station platforms): x, z, y for each corner. */
+  floor(t: string, a: number[], cls: number) { const L = this.tiles.get(t); if (L) this.put(L, [[a[0], a[1]], [a[3], a[4]], [a[6], a[7]]], { k: 2, t, a, cls, ny: 1 }); }
+  /** Extra railing. */
+  fence(t: string, ax: number, az: number, bx: number, bz: number, y0: number, y1: number) { const L = this.tiles.get(t); if (L) this.wall(L, t, ax, az, bx, bz, y0, y1); }
   private pole(L: Loaded, p: Pole) { this.put(L, [[p.x - p.r, p.z - p.r], [p.x + p.r, p.z + p.r]], p); }
 
   private wall(L: Loaded, t: string, ax: number, az: number, bx: number, bz: number, y0: number, y1: number) {

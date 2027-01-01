@@ -10,11 +10,32 @@ from s04_prepare import terrain_y
 from s06_global import dump
 STEP = 4.
 # line name, axis the two ends differ along, and where each direction goes
-LINES = (("Metro E Line", 0, "Eastbound", "To Santa Monica"), ("Metro A Line", 1, "Northbound", "To Long Beach"))
+LINES = (("Metro E Line", 0, "To East Los Angeles", "To Santa Monica"), ("Metro A Line", 1, "Northbound", "To Long Beach"))
 def main():
     tracks = []
     for l in LINES: tracks += line(*l)
     dump("metro.json.gz", dict(step=STEP, tracks=tracks))
+def apart(L, s, y, F, lat, back, segs):
+    """The mapped station point can sit in a junction while the real platforms stand beside it. Slide the stop along this track until no street, bike path or crossing runs through the platform, past the junction first, as the split stations do."""
+    T, Q = segs; half = 41 + 12
+    def free(c):
+        if c - half < 0 or c + half > L.length: return False
+        p = L.interpolate(c); i = min(len(y) - 1, int(c / STEP))
+        if y[i] - float(terrain_y(lat, np.array([p.x]), np.array([p.y]))[0]) > 2.5: return True        # above the streets
+        strip = shapely.ops.substring(L, c - half, c + half).buffer(4.4, cap_style="flat")
+        for k in T.query(strip, predicate="intersects"):
+            q = Q[k]
+            if q["tunnel"] or q["cls"] == "rail" or not (q["cls"] in ROADS or q["sub"] in ("sidewalk", "crosswalk")): continue
+            if q["g"].intersection(strip).length > 1: return False
+        return True
+    go = -1 if back else 1
+    for d in range(0, 161, 4):
+        for w in (go, -go):
+            if free(s + w * d):
+                if d: print("  stop moved", w * d, "m along the track", round(s, 1))
+                return round(s + w * d, 1)
+    return s
+ROADS = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "service", "cycleway", "living_street", "pedestrian")
 def line(title, axis, up, down):
     F = pickle.load(open(WORK / "features.pkl", "rb")); lat = np.load(WORK / "lattice.npy"); has = set(tiles()); on = lambda q: (int((q.x - E0) // TILE), int((N0 - q.y) // TILE)) in has
     R = [s for s in F["segs"] if s["cls"] == "rail" and s["name"] == title]
@@ -47,7 +68,7 @@ def line(title, axis, up, down):
     for r in load("infrastructure", ["names", "class"]):
         if r["class"] == "railway_station" and name(r): stops[name(r)] = r["g"].centroid
     decks = [(shapely.LineString([p[:2] for p in d["P"]]), np.asarray(d["y"], float)) for d in F["decks"] if d["cls"] == "rail"]; T = shapely.STRtree([d[0] for d in decks]); tun = [shapely.ops.substring(s["g"], x, y, normalized=True) for s in R for x, y in s["tunnel"]]; TT = shapely.unary_union(tun) if tun else None
-    tracks = []
+    tracks = []; ST = shapely.STRtree([q["g"] for q in F["segs"]]); segs = (ST, F["segs"])
     for t in best[1:]:
         g = shapely.LineString(t); inside = np.array([s for s in np.arange(0, g.length, STEP) if on(g.interpolate(s))])
         if len(inside) < 300: return []
@@ -62,6 +83,7 @@ def line(title, axis, up, down):
         for o in (range(1, len(y)), range(len(y) - 2, -1, -1)):
             for i in o: j = i - 1 if o.step > 0 else i + 1; y[i] = max(y[i], y[j] - .055 * STEP) if not under[i] else y[i]
         n = 5; y = np.convolve(np.pad(y, n, "edge"), np.ones(2 * n + 1) / (2 * n + 1), "valid"); L = shapely.LineString(P); S = sorted([round(L.project(c), 1), k] for k, c in stops.items() if L.distance(c) < 45)
+        S = [[apart(L, s, y, F, lat, len(tracks), segs), k] for s, k in S]
         tracks.append(dict(line=title, to=[up, down][len(tracks)], pts=[[round(p[0] - E0, 2), round(N0 - p[1], 2), round(h, 2)] for p, h in zip(P, y)], stops=S)); print(len(P), "samples", round(L.length), "m; steepest", round(np.abs(np.diff(y)).max() / STEP, 3), S)
     return tracks if sum(len(t["stops"]) for t in tracks) >= 4 else []
 if __name__ == "__main__": main()
